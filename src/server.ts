@@ -18,6 +18,7 @@ import { botRoutes } from './painel/bot.js';
 import { convitesAdminRoutes, convitePublicoRoutes } from './painel/convites.js';
 import { pwaRoutes } from './painel/pwa.js';
 import { transmissoesRoutes } from './painel/transmissoes.js';
+import { condominioRoutes } from './painel/condominio.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
 import { verifyMetaSignature } from './whatsapp/client.js';
 import { parseMessages, parseStatuses } from './whatsapp/webhook.js';
@@ -207,6 +208,7 @@ export function buildServer(opts: { forward?: Parameters<typeof processWebhook>[
     await convitesAdminRoutes(painel, { emailFetch: opts.emailFetch });
     await convitePublicoRoutes(painel);
     await transmissoesRoutes(painel);
+    await condominioRoutes(painel);
   });
   return app;
 }

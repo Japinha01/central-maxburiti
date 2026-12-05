@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { condominio, marca } from '../perfil.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { config } from '../config.js';
 import { one, query } from '../db.js';
 import { emailEnabled, sendEmail } from '../crm/email.js';
 import { hashPassword, sameOrigin, startSession, tokenHash, validarSenha } from './auth.js';
 import { back, pgErr, render, requireAdmin } from './common.js';
-import { authPage, esc, flash, icon } from './ui.js';
+import { authPage, brandHtml, esc, flash, icon } from './ui.js';
 
 /** Convites por e-mail: o admin convida, a pessoa abre o link, escolhe usuário e senha e já entra. */
 
@@ -31,18 +32,18 @@ const linkDe = (token: string) => `${config.PUBLIC_URL.replace(/\/+$/, '')}/conv
 function emailConvite(c: { nome: string; papel: string }, quem: string, link: string) {
   const primeiro = c.nome.split(' ')[0];
   const papel = c.papel === 'admin' ? 'administrador' : 'atendente';
-  const text = `Olá, ${primeiro}!\n\n${quem} convidou você para entrar no CRM da JapaX como ${papel}.\n\nCrie seu acesso por este link (vale ${DIAS} dias):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`;
+  const text = `Olá, ${primeiro}!\n\n${quem} convidou você para entrar na ${marca.app} como ${papel}.\n\nCrie seu acesso por este link (vale ${DIAS} dias):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f3f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d1b29">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:16px;padding:32px">
-<tr><td><div style="display:inline-block;background:#6d4cff;color:#fff;font-weight:800;border-radius:10px;padding:8px 10px">JX</div>
+<tr><td><div style="display:inline-block;background:${condominio ? '#1d7a3e' : '#6d4cff'};color:#fff;font-weight:800;border-radius:10px;padding:8px 10px">${marca.sigla}</div>
 <h1 style="font-size:20px;margin:20px 0 8px">Olá, ${esc(primeiro)}!</h1>
-<p style="font-size:15px;line-height:1.5;margin:0 0 20px">${esc(quem)} convidou você para entrar no <b>CRM da JapaX</b> como <b>${papel}</b>.</p>
+<p style="font-size:15px;line-height:1.5;margin:0 0 20px">${esc(quem)} convidou você para entrar na <b>${esc(marca.app)}</b> como <b>${papel}</b>.</p>
 <a href="${esc(link)}" style="display:inline-block;background:#6d4cff;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:12px 20px">Criar meu acesso</a>
 <p style="font-size:13px;color:#6b6880;line-height:1.5;margin:20px 0 0">O link vale ${DIAS} dias. Se o botão não abrir, copie e cole no navegador:<br><span style="word-break:break-all">${esc(link)}</span></p>
 <p style="font-size:13px;color:#6b6880;margin:16px 0 0">Se você não esperava este convite, ignore este e-mail.</p>
 </td></tr></table></td></tr></table></body></html>`;
-  return { subject: `${quem} convidou você para o CRM da JapaX`, html, text };
+  return { subject: `${quem} convidou você para a ${marca.app}`, html, text };
 }
 
 /** Gera um token novo para o convite e tenta mandar o e-mail. */
@@ -133,7 +134,7 @@ export async function convitePublicoRoutes(app: FastifyInstance) {
       .send(
         authPage(
           'Convite inválido',
-          `<div class="card" style="text-align:center"><div class="brand" style="justify-content:center"><span class="mark">JX</span></div>${icon('info')}<h1 style="margin:8px 0">Convite inválido</h1><p class="muted">Este link expirou ou já foi usado. Peça um convite novo para quem administra o CRM.</p><a class="btn" href="/entrar">Ir para o login</a></div>`,
+          `<div class="card" style="text-align:center"><div class="brand" style="justify-content:center"><span class="mark">${marca.sigla}</span></div>${icon('info')}<h1 style="margin:8px 0">Convite inválido</h1><p class="muted">Este link expirou ou já foi usado. Peça um convite novo para quem administra o painel.</p><a class="btn" href="/entrar">Ir para o login</a></div>`,
         ),
       );
 
@@ -141,7 +142,7 @@ export async function convitePublicoRoutes(app: FastifyInstance) {
     authPage(
       'Criar acesso',
       `<form class="card" method="post" action="/convite/${esc(token)}">
-  <div class="brand"><span class="mark">JX</span><span>JapaX<small>CRM de atendimento</small></span></div>
+  <div class="brand">${brandHtml('')}</div>
   <h1 style="margin-bottom:4px">Bem-vindo(a) à equipe!</h1><p class="muted" style="margin:0 0 6px">Convite para <b>${esc(c.email)}</b> como ${c.papel === 'admin' ? 'administrador' : 'atendente'}. Escolha como vai entrar.</p>
   ${flash(q)}
   <label for="n">Seu nome</label><input id="n" name="nome" value="${esc(v.nome ?? c.nome)}" required maxlength="80">

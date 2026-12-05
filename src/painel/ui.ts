@@ -1,5 +1,6 @@
 import { CSS_HASH, JS_HASH } from './static.js';
 import type { Usuario } from './auth.js';
+import { condominio, marca } from '../perfil.js';
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -81,6 +82,9 @@ const P: Record<string, string> = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8a2.8 2.8 0 0 1-4-4l8-8-1.3-1.3a4 4 0 0 0-1-1.4z"/><path d="M14.7 6.3 17 4l3 3-2.3 2.3"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/><path d="M10 21v-3h4v3"/>',
+  megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 8a5 5 0 0 1 0 8"/><path d="M7 14l1 5h3l-1-4.5"/>',
   rocket: '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0"/><path d="M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>',
 };
 export const icon = (n: string, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${P[n] ?? ''}</svg>`;
@@ -120,7 +124,7 @@ export function flash(q: Record<string, string | undefined>) {
 
 export interface Shell {
   title: string;
-  active: string; // inicio | conversas | funil | p<ID> | bot | config
+  active: string; // inicio | conversas | funil | p<ID> | bot | config | chamados | moradores | equipe | transmissoes
   usuario: Usuario;
   projetos: ProjetoNav[];
   naoLidas: number;
@@ -134,14 +138,17 @@ export interface Shell {
 function head(title: string) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#15131f">
+<meta name="theme-color" content="${marca.cor}">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="JapaX CRM">
+<meta name="apple-mobile-web-app-title" content="${esc(marca.app)}">
 <script>try{var c=document.documentElement.classList;if(localStorage.getItem('crm.side')==='mini')c.add('side-mini');if(localStorage.getItem('crm.ficha')==='off')c.add('ficha-off')}catch(e){}</script>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon-192.png"><link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="stylesheet" href="/static/app.${CSS_HASH}.css">
-<title>${esc(title)} · JapaX CRM</title></head>`;
+<title>${esc(title)} · ${esc(marca.app)}</title></head>`;
 }
+
+/** Logotipo (sigla + nome) usado no menu, no login e nos convites. */
+export const brandHtml = (cls = 'bt') => `<span class="mark">${marca.sigla}</span><span class="${cls}">${esc(marca.titulo)}<small>${esc(marca.sub)}</small></span>`;
 
 export function authPage(title: string, body: string) {
   return `${head(title)}<body><div class="auth">${body}</div><script src="/static/app.${JS_HASH}.js" defer></script></body></html>`;
@@ -152,7 +159,18 @@ export function page(s: Shell) {
   const on = (k: string) => (s.active === k ? 'on' : '');
   const navProjeto = (p: ProjetoNav) => `<a class="${on(`p${p.id}`)}" href="/painel/projetos/${p.id}" title="${esc(p.nome)}">${plogo(p)}<span class="nm">${esc(p.nome)}</span></a>`;
   const unread = s.naoLidas ? `<span class="badge">${s.naoLidas > 99 ? '99+' : s.naoLidas}</span>` : '';
-  const nav = `
+  const nav = condominio
+    ? `
+<a class="${on('inicio')}" href="/painel/inicio" title="Início">${icon('home')}<span class="nm">Início</span></a>
+<a class="${on('conversas')}" href="/painel/conversas" title="Conversas">${icon('chat')}<span class="nm">Conversas</span>${unread}</a>
+<a class="${on('chamados')}" href="/painel/chamados" title="Chamados">${icon('wrench')}<span class="nm">Chamados</span></a>
+${isAdmin ? `<a class="${on('transmissoes')}" href="/painel/transmissoes" title="Avisos">${icon('megaphone')}<span class="nm">Avisos</span></a>` : ''}
+<a class="${on('moradores')}" href="/painel/moradores" title="Moradores">${icon('building')}<span class="nm">Moradores</span></a>
+<a class="${on('bot')}" href="/painel/bot" title="Assistente">${icon('bot')}<span class="nm">Assistente</span></a>
+${isAdmin ? `<a class="${on('equipe')}" href="/painel/configuracoes?aba=usuarios" title="Equipe">${icon('users')}<span class="nm">Equipe</span></a>` : ''}
+<div class="sec-title"></div>
+<a class="${on('config')}" href="/painel/configuracoes" title="Minha conta">${icon('user')}<span class="nm">Minha conta</span></a>`
+    : `
 <a class="${on('inicio')}" href="/painel/inicio" title="Início">${icon('home')}<span class="nm">Início</span></a>
 <a class="${on('conversas')}" href="/painel/conversas" title="Conversas">${icon('chat')}<span class="nm">Conversas</span>${unread}</a>
 <a class="${on('funil')}" href="/painel/funil" title="Funil">${icon('board')}<span class="nm">Funil</span></a>
@@ -165,15 +183,15 @@ ${isAdmin ? `<a class="${on('transmissoes')}" href="/painel/transmissoes" title=
 <a class="${on('config')}" href="/painel/configuracoes" title="Configurações">${icon('gear')}<span class="nm">${isAdmin ? 'Configurações' : 'Minha conta'}</span></a>`;
 
   const tab = (k: string, href: string, ic: string, label: string, extra = '') =>
-    `<a class="${s.active === k || (k === 'funil' && s.active.startsWith('p')) ? 'on' : ''}" href="${href}">${icon(ic)}${label}${extra}</a>`;
+    `<a class="${s.active === k || (!condominio && k === 'funil' && s.active.startsWith('p')) ? 'on' : ''}" href="${href}">${icon(ic)}${label}${extra}</a>`;
 
   return `${head(s.title)}<body>
 <div class="app">
   <aside class="side">
-    <div class="brandrow"><a class="brand" href="/painel/inicio"><span class="mark">JX</span><span class="bt">JapaX<small>CRM de atendimento</small></span></a>
+    <div class="brandrow"><a class="brand" href="/painel/inicio">${brandHtml()}</a>
     <button class="icon sidetoggle" data-toggle-side title="Recolher menu" aria-label="Recolher ou expandir o menu">${icon('panel')}</button></div>
     <nav class="nav">${nav}</nav>
-    <div class="me">${avatar(s.usuario.nome, s.usuario.id, 'sm')}<div class="who"><b>${esc(s.usuario.nome)}</b><span>${isAdmin ? 'Administrador' : 'Atendente'}</span></div>
+    <div class="me">${avatar(s.usuario.nome, s.usuario.id, 'sm')}<div class="who"><b>${esc(s.usuario.nome)}</b><span>${isAdmin ? 'Administrador' : condominio ? 'Equipe' : 'Atendente'}</span></div>
       <form method="post" action="/sair"><button class="icon" title="Sair" aria-label="Sair">${icon('logout')}</button></form></div>
   </aside>
   <div class="content">
@@ -181,12 +199,24 @@ ${isAdmin ? `<a class="${on('transmissoes')}" href="/painel/transmissoes" title=
     <main class="page ${s.full ? 'full' : ''}">${s.body}</main>
   </div>
 </div>
-<nav class="tabbar">
+<nav class="tabbar">${
+    condominio
+      ? `
+  ${tab('inicio', '/painel/inicio', 'home', 'Início')}
+  ${tab('conversas', '/painel/conversas', 'chat', 'Conversas', `<span data-unread>${unread}</span>`)}
+  ${tab('chamados', '/painel/chamados', 'wrench', 'Chamados')}
+  ${isAdmin ? tab('transmissoes', '/painel/transmissoes', 'megaphone', 'Avisos') : ''}
+  ${tab('moradores', '/painel/moradores', 'building', 'Moradores')}
+  ${tab('bot', '/painel/bot', 'bot', 'Assistente')}
+  ${isAdmin ? tab('equipe', '/painel/configuracoes?aba=usuarios', 'users', 'Equipe') : ''}
+  ${tab('config', '/painel/configuracoes', 'user', 'Conta')}`
+      : `
   ${tab('inicio', '/painel/inicio', 'home', 'Início')}
   ${tab('conversas', '/painel/conversas', 'chat', 'Conversas', `<span data-unread>${unread}</span>`)}
   ${tab('funil', '/painel/funil', 'board', 'Funil')}
   ${tab('bot', '/painel/bot', 'bot', 'Bot')}
-  ${tab('config', '/painel/configuracoes', 'gear', 'Ajustes')}
+  ${tab('config', '/painel/configuracoes', 'gear', 'Ajustes')}`
+  }
 </nav>
 <script src="/static/app.${JS_HASH}.js" defer></script>
 </body></html>`;

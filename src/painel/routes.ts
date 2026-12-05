@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { condominio, marca, termo } from '../perfil.js';
 import { config } from '../config.js';
 import { one, query, tx } from '../db.js';
 import {
@@ -44,6 +45,7 @@ import {
 import { back, int, naoLidasTotal, projetosNav, render, requireAdmin, safeNext } from './common.js';
 import {
   authPage,
+  brandHtml,
   avatar,
   brl,
   brlCurto,
@@ -84,7 +86,7 @@ const wantsJson = (req: FastifyRequest) => Boolean(req.headers.accept?.includes(
 // ------------------------------------------------------------------ conversas
 
 type Filtro = { f: string; q: string; p: number | null };
-type LeadLista = Lead & { projeto_nome: string | null; projeto_cor: string | null; logo_versao: number | null; tem_logo: boolean; etapa_nome: string | null; resp_nome: string | null };
+type LeadLista = Lead & { projeto_nome: string | null; projeto_cor: string | null; logo_versao: number | null; tem_logo: boolean; etapa_nome: string | null; resp_nome: string | null; unidade_nome: string | null };
 
 function filtroDe(q: Record<string, string>): Filtro {
   return { f: q.f || 'todas', q: q.q || '', p: int(q.p) };
@@ -125,11 +127,12 @@ async function listarLeads(f: Filtro, quem: Quem) {
   if (quem.papel !== 'admin') where.push(`(l.responsavel_id IS NULL OR l.responsavel_id = ${add(usuarioId)})`);
   if (f.q.trim()) {
     const i = add(`%${f.q.trim()}%`);
-    where.push(`(l.nome ILIKE ${i} OR l.nome_perfil ILIKE ${i} OR l.wa_id LIKE ${i} OR l.empresa ILIKE ${i} OR array_to_string(l.etiquetas, ' ') ILIKE ${i})`);
+    where.push(`(l.nome ILIKE ${i} OR l.nome_perfil ILIKE ${i} OR l.wa_id LIKE ${i} OR l.empresa ILIKE ${i} OR array_to_string(l.etiquetas, ' ') ILIKE ${i} OR un.torre || ' ' || un.numero ILIKE ${i} OR un.numero ILIKE ${i})`);
   }
   return query<LeadLista>(
-    `SELECT l.*, p.nome AS projeto_nome, p.cor AS projeto_cor, p.logo_versao, p.logo IS NOT NULL AS tem_logo, e.nome AS etapa_nome, u.nome AS resp_nome
+    `SELECT l.*, p.nome AS projeto_nome, p.cor AS projeto_cor, p.logo_versao, p.logo IS NOT NULL AS tem_logo, e.nome AS etapa_nome, u.nome AS resp_nome, un.torre || ' ' || un.numero AS unidade_nome
      FROM leads l LEFT JOIN projetos p ON p.id = l.projeto_id LEFT JOIN etapas e ON e.id = l.etapa_id LEFT JOIN usuarios u ON u.id = l.responsavel_id
+     LEFT JOIN unidades un ON un.id = l.unidade_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY l.ultima_msg_em DESC NULLS LAST, l.id DESC LIMIT 300`,
     params,
@@ -140,7 +143,11 @@ function listaHtml(leads: LeadLista[], ativo: number | null, f: Filtro) {
   if (!leads.length) return `<div class="empty">${icon('chat')}Nenhuma conversa aqui.</div>`;
   return leads
     .map((l) => {
-      const proj = l.projeto_nome
+      const proj = condominio
+        ? l.unidade_nome
+          ? `<span class="chip">${icon('building', 'style="width:11px;height:11px"')}Apto ${esc(l.unidade_nome)}</span>`
+          : ''
+        : l.projeto_nome
         ? `<span class="chip">${plogo({ id: l.projeto_id!, nome: l.projeto_nome, cor: l.projeto_cor ?? '#6d4cff', logo_versao: l.logo_versao ?? 0, tem_logo: l.tem_logo }, 'xs')}${esc(l.projeto_nome)}${l.etapa_nome ? ` · ${esc(l.etapa_nome)}` : ''}</span>`
         : '';
       const dono = l.resp_nome ? `<span class="chip">${icon('user', 'style="width:11px;height:11px"')}${esc(l.resp_nome.split(' ')[0])}</span>` : l.repasse_pausado ? '<span class="chip bot">sem dono</span>' : '';
@@ -307,24 +314,32 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
   <div class="row" style="margin-top:6px"><button class="sec sm">${icon('swap')}${dono ? 'Transferir' : 'Atribuir'}</button></div>
 </form>
 
-<h3>Projeto e etapa</h3>
+${
+    condominio
+      ? ''
+      : `<h3>Projeto e etapa</h3>
 <form method="post" action="${base}/mover">${seletorEtapa(projetos, etapas, lead)}<noscript><button class="sm">Mover</button></noscript></form>
-
+`
+  }
 <h3>Bot</h3>
 <form method="post" action="${base}/repasse" class="botbox">${botTxt}<button class="sec sm">${lead.repasse_pausado ? 'Reativar' : 'Pausar'}</button></form>
 
-<div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Dados do lead</h3>${
-    agenteConfigurado()
+<div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Dados do ${termo.contato}</h3>${
+    agenteConfigurado() && !condominio
       ? `<form method="post" action="${base}/organizar" data-wait="Lendo a conversa…"><button class="sec sm" title="A IA lê a conversa e preenche ficha, valor, etapa e uma nota interna. Não escreve para o cliente.">✨ Organizar com IA</button></form>`
       : ''
   }</div>
 <form method="post" action="${base}/ficha">
   <label>Nome</label><input name="nome" value="${esc(lead.nome ?? '')}" placeholder="${esc(lead.nome_perfil ?? '')}">
-  <label>Empresa</label><input name="empresa" value="${esc(lead.empresa ?? '')}">
+  ${condominio ? '' : `<label>Empresa</label><input name="empresa" value="${esc(lead.empresa ?? '')}">`}
   <label>E-mail</label><input name="email" type="email" value="${esc(lead.email ?? '')}">
-  <label>Origem</label><input name="origem" value="${esc(lead.origem ?? '')}" placeholder="Instagram, indicação, anúncio…" list="origens">
+  ${
+    condominio
+      ? ''
+      : `<label>Origem</label><input name="origem" value="${esc(lead.origem ?? '')}" placeholder="Instagram, indicação, anúncio…" list="origens">
   <datalist id="origens"><option>Instagram</option><option>Indicação</option><option>Anúncio</option><option>YouTube</option><option>Site</option><option>WhatsApp (bot)</option></datalist>
-  <label>Valor estimado (R$)</label><input name="valor" inputmode="decimal" value="${lead.valor_centavos != null ? esc((lead.valor_centavos / 100).toFixed(2).replace('.', ',')) : ''}">
+  <label>Valor estimado (R$)</label><input name="valor" inputmode="decimal" value="${lead.valor_centavos != null ? esc((lead.valor_centavos / 100).toFixed(2).replace('.', ',')) : ''}">`
+  }
   <label>Etiquetas (separe por vírgula)</label><input name="etiquetas" value="${esc(lead.etiquetas.join(', '))}">
   <label>Observações</label><textarea name="observacoes">${esc(lead.observacoes ?? '')}</textarea>
   <div class="row" style="margin-top:10px"><button>Salvar</button></div>
@@ -333,14 +348,16 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
 <h3>Contato</h3>
 <form method="post" action="${base}/arquivar" class="row" style="flex-wrap:wrap;gap:6px">
   ${
-    lead.nao_lead_em
+    condominio
+      ? ''
+      : lead.nao_lead_em
       ? `<button class="sec sm" name="acao" value="lead" formaction="${base}/nao-lead">${icon('user')}É lead</button>`
       : `<button class="sec sm" name="acao" value="nao_lead" formaction="${base}/nao-lead" data-confirm="Marcar ${esc(displayName(lead))} como &quot;não é lead&quot;? Sai do funil e dos números, e o bot/IA param de responder. A conversa continua.">${icon('user')}Não é lead</button>`
   }
   ${
     lead.optout_em
-      ? `<button class="sec sm" name="sair" value="0" formaction="${base}/optout" title="Pediu para não receber transmissões em ${dataHora(lead.optout_em)}">${icon('rocket')}Voltar às transmissões</button>`
-      : `<button class="sec sm" name="sair" value="1" formaction="${base}/optout">${icon('rocket')}Tirar das transmissões</button>`
+      ? `<button class="sec sm" name="sair" value="0" formaction="${base}/optout" title="Pediu para não receber ${termo.transmissoes} em ${dataHora(lead.optout_em)}">${icon('rocket')}Voltar ${condominio ? 'aos avisos' : 'às transmissões'}</button>`
+      : `<button class="sec sm" name="sair" value="1" formaction="${base}/optout">${icon('rocket')}Tirar ${condominio ? 'dos avisos' : 'das transmissões'}</button>`
   }
   ${
     lead.arquivado_em
@@ -362,8 +379,8 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
     lead.bloqueado_em
       ? `Bloqueado em ${dataHora(lead.bloqueado_em)}. Mensagens desse número são ignoradas.`
       : lead.arquivado_em
-        ? 'Arquivada: fica fora da lista e volta sozinha se o cliente escrever.'
-        : 'Arquivar tira da lista até o cliente escrever de novo. Bloquear ignora as mensagens do número.'
+        ? `Arquivada: fica fora da lista e volta sozinha se ${condominio ? 'o morador' : 'o cliente'} escrever.`
+        : `Arquivar tira da lista até ${condominio ? 'o morador' : 'o cliente'} escrever de novo. Bloquear ignora as mensagens do número.`
   }</small></p>
 
 <h3>Histórico</h3>
@@ -372,7 +389,7 @@ ${atividades.map((a) => `<div class="act">${esc(a.texto)}<br>${dataHora(a.criado
     admin
       ? `
 <details class="perigo"><summary>Apagar conversa</summary>
-<p class="muted"><small>Apaga do painel. O que já foi entregue continua no WhatsApp do cliente.</small></p>
+<p class="muted"><small>Apaga do painel. O que já foi entregue continua no WhatsApp ${condominio ? 'do morador' : 'do cliente'}.</small></p>
 <form method="post" action="${base}/limpar" class="row">
   <button class="sec sm" name="acao" value="limpar" data-confirm="Apagar todas as mensagens e o histórico desta conversa? O contato continua na lista. Não dá para desfazer.">${icon('trash')}Limpar mensagens</button>
   <button class="danger sm" name="acao" value="contato" data-confirm="Apagar o contato ${esc(displayName(lead))} com todas as mensagens? Não dá para desfazer.">${icon('trash')}Apagar contato</button>
@@ -423,8 +440,8 @@ export async function painelRoutes(app: FastifyInstance) {
     if (await currentUser(req)) return reply.redirect(safeNext(req.query.volta), 303);
     const semAdmin = !(await one("SELECT 1 FROM usuarios WHERE papel <> 'agente' LIMIT 1"));
     const body = `<form class="card" method="post" action="/entrar">
-  <div class="brand"><span class="mark">JX</span><span>JapaX<small>CRM de atendimento</small></span></div>
-  <h1 style="margin-bottom:4px">Entrar</h1><p class="muted" style="margin:0 0 6px">Use seu usuário e senha do CRM.</p>
+  <div class="brand">${brandHtml('')}</div>
+  <h1 style="margin-bottom:4px">Entrar</h1><p class="muted" style="margin:0 0 6px">Use seu usuário e senha ${condominio ? 'da Central' : 'do CRM'}.</p>
   ${flash(req.query)}${semAdmin ? '<div class="flash erro">Defina ADMIN_PASSWORD no .env para criar o primeiro acesso.</div>' : ''}
   <input type="hidden" name="volta" value="${esc(safeNext(req.query.volta))}">
   <label for="u">Usuário</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" required autofocus>
@@ -472,7 +489,13 @@ export async function painelRoutes(app: FastifyInstance) {
         (SELECT count(*)::int FROM leads WHERE criado_em >= date_trunc('month', now()) AND nao_lead_em IS NULL AND bloqueado_em IS NULL) AS leads_mes`,
       [me.id, me.papel],
     );
-    const porProjeto = await query<ProjetoNav & { abertos: number; ganhos: number; perdidos: number; valor: number }>(
+    const cham = condominio
+      ? (await one<{ aberto: number; andamento: number; construtora: number }>(
+          `SELECT count(*) FILTER (WHERE status = 'aberto')::int AS aberto, count(*) FILTER (WHERE status = 'andamento')::int AS andamento,
+            count(*) FILTER (WHERE status = 'construtora')::int AS construtora FROM chamados`,
+        ))!
+      : null;
+    const porProjeto = condominio ? [] : await query<ProjetoNav & { abertos: number; ganhos: number; perdidos: number; valor: number }>(
       `SELECT p.id, p.nome, p.cor, p.tipo, p.logo_versao, p.logo IS NOT NULL AS tem_logo,
         count(*) FILTER (WHERE e.tipo = 'aberta')::int AS abertos, count(*) FILTER (WHERE e.tipo = 'ganho')::int AS ganhos,
         count(*) FILTER (WHERE e.tipo = 'perdido')::int AS perdidos, COALESCE(sum(l.valor_centavos) FILTER (WHERE e.tipo = 'aberta'), 0)::bigint AS valor
@@ -488,18 +511,24 @@ export async function painelRoutes(app: FastifyInstance) {
     const stat = (k: string, v: string, href?: string) => `<${href ? `a href="${href}"` : 'div'} class="card stat pcard"><div class="k">${k}</div><div class="v">${v}</div></${href ? 'a' : 'div'}>`;
     const primeiroNome = me.nome.split(' ')[0];
     const body = `<div class="wrap stack">
-<div><h1 style="font-size:24px">Olá, ${esc(primeiroNome)} 👋</h1><p class="muted" style="margin:4px 0 0">Resumo do atendimento da JapaX.</p></div>
+<div><h1 style="font-size:24px">Olá, ${esc(primeiroNome)} 👋</h1><p class="muted" style="margin:4px 0 0">Resumo do atendimento ${esc(marca.quem)}.</p></div>
 ${avisos.length ? `<div class="card" id="avisos"><h2>${icon('bell')} Transferidas para você</h2><div class="list-simple">${avisos.map((a) => `<a href="/painel/conversas?lead=${a.lead_id}">${icon('swap')}<span class="grow">${esc(a.texto)}</span><small class="muted">${hora(a.criado_em)}</small></a>`).join('')}</div></div>` : ''}
 <div class="stats">
   ${stat('Conversas hoje', String(k.hoje), '/painel/conversas')}
   ${stat('Não lidas', String(k.nao_lidas), '/painel/conversas?f=nao_lidas')}
   ${stat('Sem dono', String(k.sem_dono), '/painel/conversas?f=sem_dono')}
   ${stat('Minhas conversas', String(k.minhas), '/painel/conversas?f=minhas')}
-  ${stat('No funil', brlCurto(Number(k.funil)))}
+  ${
+    cham
+      ? `${stat('Chamados abertos', String(cham.aberto), '/painel/chamados')}
+  ${stat('Em andamento', String(cham.andamento), '/painel/chamados')}
+  ${stat('Com a construtora', String(cham.construtora), '/painel/chamados')}`
+      : `${stat('No funil', brlCurto(Number(k.funil)))}
   ${stat('Fechado no mês', brlCurto(Number(k.ganhos_mes)))}
-  ${stat('Leads novos no mês', String(k.leads_mes))}
+  ${stat('Leads novos no mês', String(k.leads_mes))}`
+  }
 </div>
-<div><h2>Projetos</h2><div class="pgrid">${porProjeto
+${condominio ? '' : `<div><h2>Projetos</h2><div class="pgrid">${porProjeto
       .map((p) => {
         const total = p.abertos + p.ganhos + p.perdidos;
         const pct = (n: number) => (total ? (n / total) * 100 : 0);
@@ -507,11 +536,11 @@ ${avisos.length ? `<div class="card" id="avisos"><h2>${icon('bell')} Transferida
 <div class="bar"><i style="width:${pct(p.abertos)}%;background:var(--accent)"></i><i style="width:${pct(p.ganhos)}%;background:var(--ok)"></i><i style="width:${pct(p.perdidos)}%;background:var(--danger)"></i></div>
 <div class="row" style="margin-top:8px"><small class="muted">${p.ganhos} fechados · ${p.perdidos} perdidos</small></div></a>`;
       })
-      .join('')}</div></div>
+      .join('')}</div></div>`}
 <div class="card"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">Esperando resposta</h2><a href="/painel/conversas?f=nao_lidas" class="btn sec sm">Ver todas</a></div>
 ${recentes.length ? `<div class="list-simple">${recentes.slice(0, 6).map((l) => `<a href="/painel/conversas?lead=${l.id}">${avatar(displayName(l), l.id, 'sm')}<span class="grow"><b>${esc(displayName(l))}</b><br><small class="muted">${esc(l.ultima_msg_texto ?? '')}</small></span><span class="badge">${l.nao_lidas}</span></a>`).join('')}</div>` : `<div class="muted">Tudo respondido. 🎉</div>`}</div>
 ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
-<div class="card" data-hide-standalone><div class="row">${icon('download')}<div class="grow"><b>Instale o app</b><div class="muted"><small>Use o CRM como aplicativo no celular ou no computador.</small></div></div><a class="btn sec sm" href="/painel/configuracoes?aba=app">Como instalar</a></div></div>
+<div class="card" data-hide-standalone><div class="row">${icon('download')}<div class="grow"><b>Instale o app</b><div class="muted"><small>Use ${condominio ? 'a Central' : 'o CRM'} como aplicativo no celular ou no computador.</small></div></div><a class="btn sec sm" href="/painel/configuracoes?aba=app">Como instalar</a></div></div>
 </div>`;
     return render(req, reply, { title: 'Início', active: 'inicio', body });
   });
@@ -539,7 +568,7 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
     let chat = achado && !lead
       ? `<div class="empty">${icon('lock')}Esta conversa está com ${esc((await one<{ nome: string }>('SELECT nome FROM usuarios WHERE id = $1', [achado.responsavel_id]))?.nome ?? 'outra pessoa')}. Ela só aparece para você se for transferida.</div>`
       : `<div class="empty">${icon('chat')}Escolha uma conversa.</div>`;
-    let ficha = `<div class="empty">${icon('user')}A ficha do lead aparece aqui.</div>`;
+    let ficha = `<div class="empty">${icon('user')}A ficha do ${termo.contato} aparece aqui.</div>`;
     if (lead) {
       const msgs = await mensagensHtml(lead.id, req.usuario!);
       const aberta = windowOpen(lead);
@@ -572,12 +601,12 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
     const body = `<div class="inbox ${lead ? 'hasLead' : ''}">
 <section class="listcol">
   <div class="filters">
-    <form method="get" action="/painel/conversas" class="search">${icon('search')}<input name="q" value="${esc(f.q)}" placeholder="Buscar nome, número, etiqueta">
+    <form method="get" action="/painel/conversas" class="search">${icon('search')}<input name="q" value="${esc(f.q)}" placeholder="${condominio ? 'Buscar nome, número ou apartamento' : 'Buscar nome, número, etiqueta'}">
       ${f.f !== 'todas' ? `<input type="hidden" name="f" value="${esc(f.f)}">` : ''}${f.p ? `<input type="hidden" name="p" value="${f.p}">` : ''}</form>
-    <div class="pills">${pill('todas', 'Todas')}${pill('minhas', 'Minhas')}${pill('sem_dono', 'Sem dono')}${pill('nao_lidas', 'Não lidas')}${botOn ? pill('bot', 'Com o bot') : ''}${pill('nao_lead', 'Não é lead')}${pill('arquivadas', 'Arquivadas')}${me.papel === 'admin' || f.f === 'bloqueadas' ? pill('bloqueadas', 'Bloqueadas') : ''}</div>
-    <select class="projsel" data-nav aria-label="Filtrar por projeto"><option value="/painel/conversas${filtroQs({ ...f, p: null })}">Todos os projetos</option>${projetos
+    <div class="pills">${pill('todas', 'Todas')}${pill('minhas', 'Minhas')}${pill('sem_dono', 'Sem dono')}${pill('nao_lidas', 'Não lidas')}${botOn ? pill('bot', 'Com o bot') : ''}${condominio ? '' : pill('nao_lead', 'Não é lead')}${pill('arquivadas', 'Arquivadas')}${me.papel === 'admin' || f.f === 'bloqueadas' ? pill('bloqueadas', 'Bloqueadas') : ''}</div>
+    ${condominio ? '' : `<select class="projsel" data-nav aria-label="Filtrar por projeto"><option value="/painel/conversas${filtroQs({ ...f, p: null })}">Todos os projetos</option>${projetos
       .map((p) => `<option value="/painel/conversas${filtroQs({ ...f, p: p.id })}" ${f.p === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`)
-      .join('')}</select>
+      .join('')}</select>`}
   </div>
   <div class="list" id="lista" data-h="${hash(lista)}">${lista}</div>
   <details style="padding:12px;border-top:1px solid var(--line)"><summary class="muted">${icon('plus', 'style="width:14px;height:14px;vertical-align:-2px"')} Nova conversa</summary>
@@ -692,9 +721,10 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
     const lead = await leadOr404(req, reply);
     if (!lead) return;
     const b = req.body ?? {};
-    const t = (k: string) => String(b[k] ?? '').trim() || null;
-    const etiquetas = [...new Set(String(b.etiquetas ?? '').split(',').map((s) => s.trim().replace(/^#/, '')).filter(Boolean))];
-    const valor = parseBrl(b.valor);
+    // Campo que não veio no formulário (ex.: empresa e valor no modo condomínio) fica como está.
+    const t = (k: keyof Lead & string) => (k in b ? String(b[k] ?? '').trim() || null : ((lead[k] as string | null) ?? null));
+    const etiquetas = 'etiquetas' in b ? [...new Set(String(b.etiquetas ?? '').split(',').map((s) => s.trim().replace(/^#/, '')).filter(Boolean))] : lead.etiquetas;
+    const valor = 'valor' in b ? parseBrl(b.valor) : lead.valor_centavos;
     await query(
       `UPDATE leads SET nome = $2, empresa = $3, email = $4, origem = $5, valor_centavos = $6, etiquetas = $7, observacoes = $8, atualizado_em = now() WHERE id = $1`,
       [lead.id, t('nome'), t('empresa'), t('email'), t('origem'), valor, etiquetas, t('observacoes')],
@@ -895,11 +925,13 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
 
   // ---- funil (kanban)
   app.get('/painel/funil', async (_req, reply) => {
+    if (condominio) return reply.redirect('/painel/chamados', 303); // sem funil de vendas no condomínio
     const p = await one<{ id: number }>("SELECT id FROM projetos WHERE NOT arquivado ORDER BY tipo = 'equipe', ordem, id LIMIT 1");
     return reply.redirect(p ? `/painel/projetos/${p.id}` : '/painel/configuracoes', 303);
   });
 
   app.get<{ Params: { id: string }; Querystring: Record<string, string> }>('/painel/projetos/:id', async (req, reply) => {
+    if (condominio) return reply.redirect('/painel/chamados', 303);
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return reply.code(404).send('Projeto não encontrado');
     const projetos = await projetosNav();

@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     env: {
       NODE_ENV: 'test',
+      // crm.test.ts cobre o motor herdado no modo CRM; condominio.test.ts liga o modo condomínio.
+      PERFIL: 'crm',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://crm:crm@localhost:5432/crm_test',
       ADMIN_PASSWORD: 'teste',
       DEMO_MODE: 'true',
