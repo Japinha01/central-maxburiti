@@ -73,7 +73,17 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      `moradorConfirmado()` (em `src/crm/unidades.ts`) é o que a etapa 6 usa para a informação sensível (senha do Wi-Fi).
    - Para a virada, no `.env`: `WA_FLOW_VAGA_ID=4161321144174425` (Flow "Vaga de garagem") e
      `WA_FLOW_CADASTRO_ID=1891364865375913` (Flow "Cadastro de morador", criado a partir do modelo em 05/12/2026).
-5. **Avisos**: transmissões com público por torre; importar os ~85 telefones do Data Store do Make.
+5. **Avisos** ✅:
+   - Público do aviso por **torre** (apartamento ligado), **vínculo** (proprietário, inquilino, morador) e **cadastro**
+     (com apartamento, só confirmados, sem apartamento), além de "falou nos últimos N dias". Etiqueta, projeto e etapa
+     ficam escondidos no condomínio. A tela do aviso enviado mostra para quem foi ("Para: Torre A · proprietários").
+   - **Importar telefones** em Moradores (só admin): colar a lista, um número por linha. Aceita o export do Data Store do Make
+     como veio (ignora sessionId, "Empty" e versão; números de fora do Brasil ficam como estão). Cria o contato com origem
+     "Lista de telefones (bot antigo)", sem mandar mensagem e sem mexer em quem já existe. O contato entra nos avisos e em
+     "Contatos sem apartamento", mas só aparece em Conversas depois de trocar mensagem (ou na busca). Regras em `src/crm/moradores.ts`.
+   - A lista do Make (~120 números) **não vai para o Git**: é colada nessa tela na instância, depois do deploy (etapa 7).
+   - Para mandar aviso, precisa de pelo menos uma mensagem aprovada na Meta para avisos (ex.: `aviso_geral`, Utilidade,
+     "Aviso do condomínio: {{1}}"), criada em Avisos → Mensagens aprovadas. Aviso só para quem não pediu SAIR.
 6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
    manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
 7. **Virada**: instância `maxburiti` na VPS, webhook da Meta apontado para ela, cenário do Make

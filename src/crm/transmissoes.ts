@@ -9,6 +9,12 @@ export interface FiltroPublico {
   etiqueta?: string | null;
   /** Só quem mandou mensagem nos últimos N dias (0 = todos). */
   dias?: number | null;
+  /** Modo condomínio: só moradores desta torre (pelo apartamento ligado). */
+  torre?: string | null;
+  /** Modo condomínio: proprietário, inquilino, morador ou outro. */
+  vinculo?: string | null;
+  /** Modo condomínio: com apartamento, só confirmados ou sem apartamento. */
+  cadastro?: 'com' | 'confirmado' | 'sem' | null;
 }
 
 export interface Transmissao {
@@ -36,6 +42,11 @@ function wherePublico(f: FiltroPublico): { sql: string; args: unknown[] } {
   if (f.etapa) cond.push(`l.etapa_id = $${args.push(f.etapa)}`);
   if (f.etiqueta) cond.push(`$${args.push(f.etiqueta)} = ANY(l.etiquetas)`);
   if (f.dias && f.dias > 0) cond.push(`l.ultima_entrada_em >= now() - make_interval(days => $${args.push(Math.floor(f.dias))})`);
+  if (f.torre) cond.push(`l.unidade_id IN (SELECT id FROM unidades WHERE torre = $${args.push(f.torre)})`);
+  if (f.vinculo) cond.push(`l.vinculo = $${args.push(f.vinculo)}`);
+  if (f.cadastro === 'com') cond.push('l.unidade_id IS NOT NULL');
+  if (f.cadastro === 'confirmado') cond.push('l.unidade_id IS NOT NULL AND l.unidade_confirmada_em IS NOT NULL');
+  if (f.cadastro === 'sem') cond.push('l.unidade_id IS NULL');
   return { sql: cond.join(' AND '), args };
 }
 
@@ -45,6 +56,20 @@ export async function contarPublico(f: FiltroPublico): Promise<{ total: number; 
   const s = wherePublico({ ...f });
   const sairam = (await one<{ n: number }>(`SELECT count(*)::int AS n FROM leads l WHERE ${s.sql.replace('l.optout_em IS NULL', 'l.optout_em IS NOT NULL')}`, s.args))?.n ?? 0;
   return { total, sairam };
+}
+
+const VINCULO_PLURAL: Record<string, string> = { proprietario: 'proprietários', inquilino: 'inquilinos', morador: 'moradores', outro: 'outros' };
+const CADASTRO_NOME: Record<string, string> = { com: 'com apartamento', confirmado: 'com apartamento confirmado', sem: 'sem apartamento' };
+
+/** Resumo do público em palavras, para a tela do aviso: "Torre A · proprietários · com apartamento". */
+export function descreverPublico(f: FiltroPublico): string {
+  const partes: string[] = [];
+  if (f.torre) partes.push(`Torre ${f.torre}`);
+  if (f.vinculo) partes.push(VINCULO_PLURAL[f.vinculo] ?? f.vinculo);
+  if (f.cadastro) partes.push(CADASTRO_NOME[f.cadastro] ?? f.cadastro);
+  if (f.etiqueta) partes.push(`#${f.etiqueta}`);
+  if (f.dias) partes.push(f.dias === 1 ? 'falou nas últimas 24h' : `falou nos últimos ${f.dias} dias`);
+  return partes.length ? partes.join(' · ') : 'Todos';
 }
 
 /** Troca {nome} pelo primeiro nome do contato. */
