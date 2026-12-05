@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { condominio } from '../perfil.js';
 
 /** CSS e JS do painel, servidos em /static com cache longo (o nome leva o hash do conteúdo). */
 
@@ -223,7 +224,25 @@ button.sm,.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}button.icon{
 }
 @media (min-width:761px){.chathead .back{display:none}}
 @media (prefers-color-scheme:dark){.notaform textarea,.msg.nota textarea{background:#2a2410;color:#f3e6b3;border-color:#5c4c1c}.notaform textarea::placeholder{color:#a8975c}.msg.nota{background:#2b2511;color:#f3e6b3;border-color:#5c4c1c}.msg.nota .meta{color:#bba868}}
+`+ (condominio ? condoCss() : '');
+
+/** Modo condomínio: cores da marca Max (verde e laranja), quadro de chamados, tabelas e barra inferior rolável. */
+function condoCss() {
+  return String.raw`
+:root{--accent:#1d7a3e;--accent-2:#2a9a52;--accent-soft:#e3f2e8;--bubble-out:#dff3e5;
+  --side:#0f4526;--side-ink:#d7eadd;--side-muted:#8fb79c;--side-hover:#155a33;--side-active:#1b6a3d;--brand-2:#ef5a24}
+@media (prefers-color-scheme:dark){:root{--accent:#3bb36a;--accent-2:#52c47e;--accent-ink:#06210f;--accent-soft:#16301f;--bubble-out:#1d3b28;
+  --side:#0a2616;--side-hover:#113520;--side-active:#17442a}}
+.brand .mark{background:linear-gradient(135deg,var(--accent),var(--brand-2,#ef5a24))}
+.cham{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.cham .ccol{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:120px}
+.cham .ccol h3{margin:2px 0 10px;display:flex;justify-content:space-between}
+.cham .cc{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;color:var(--ink);text-decoration:none!important}
+.cham .cc.alta{border-left:4px solid var(--danger)}
+table.tab{width:100%;border-collapse:collapse}table.tab th,table.tab td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}table.tab th{font-size:12px;color:var(--muted);font-weight:600}
+@media (max-width:760px){.tabbar{overflow-x:auto;scrollbar-width:none}.tabbar::-webkit-scrollbar{display:none}.tabbar a{flex:1 0 72px}}
 `;
+}
 
 export const JS = String.raw`
 (function(){

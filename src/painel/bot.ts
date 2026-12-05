@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
+import { condominio, marca } from '../perfil.js';
 import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
@@ -18,7 +19,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
       query<{ nome: string }>("SELECT nome FROM projetos WHERE NOT arquivado AND COALESCE(conhecimento, '') = '' ORDER BY ordem, id"),
     ]);
     const agOn = ag.ativo && agenteConfigurado();
-    const agNome = (await agenteUsuario())?.nome ?? 'Assistente JapaX';
+    const agNome = (await agenteUsuario())?.nome ?? (condominio ? `Assistente ${marca.app}` : 'Assistente JapaX');
     const agPrimeiro = agNome.trim().split(/\s+/)[0];
     const f = salvo.fluxo;
     const dis = admin ? '' : 'disabled';
@@ -48,12 +49,14 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
     !agenteConfigurado()
       ? 'Falta a chave ANTHROPIC_API_KEY no servidor.'
       : agOn
-        ? `Ligado: ${esc(agPrimeiro)} responde as conversas sem dono no lugar do fluxo abaixo, e passa para a equipe quando precisa.`
-        : 'Desligado. Ligado, ele responde no lugar do fluxo abaixo usando o que você escreveu em cada projeto.'
+        ? `Ligado: ${esc(agPrimeiro)} responde as conversas sem dono ${condominio ? 'quando o morador escreve livre' : 'no lugar do fluxo abaixo'}, e passa para a equipe quando precisa.`
+        : condominio
+          ? 'Desligado. Ligado, ele responde quem escreve livre, com as regras e informações do condomínio, e passa para a equipe quando precisa.'
+          : 'Desligado. Ligado, ele responde no lugar do fluxo abaixo usando o que você escreveu em cada projeto.'
   }</small></div>
   ${admin && agenteConfigurado() ? `<button name="acao" value="${agOn ? 'desligar' : 'ligar'}" class="${agOn ? 'sec' : ''}">${agOn ? `${icon('pause')}Desligar` : `${icon('play')}Ligar`}</button>` : ''}</div>
-  ${semSaber.length ? `<div class="flash erro" style="margin-top:10px">${icon('info')}<span>Sem informações para o agente: ${semSaber.map((p) => esc(p.nome)).join(', ')}. Preencha em <a href="/painel/configuracoes?aba=projetos">Configurações › Projetos</a>; sem isso ele passa esses assuntos para a equipe.</span></div>` : ''}
-  <label>Nome do agente <span class="muted">(o cliente vê só o primeiro nome: *${esc(agPrimeiro)}*: mensagem)</span></label><input name="nome" value="${esc(agNome)}" maxlength="40" required ${dis}>
+  ${semSaber.length && !condominio ? `<div class="flash erro" style="margin-top:10px">${icon('info')}<span>Sem informações para o agente: ${semSaber.map((p) => esc(p.nome)).join(', ')}. Preencha em <a href="/painel/configuracoes?aba=projetos">Configurações › Projetos</a>; sem isso ele passa esses assuntos para a equipe.</span></div>` : ''}
+  <label>Nome do agente <span class="muted">(${condominio ? 'o morador' : 'o cliente'} vê só o primeiro nome: *${esc(agPrimeiro)}*: mensagem)</span></label><input name="nome" value="${esc(agNome)}" maxlength="40" required ${dis}>
   <label>Sobre a empresa e o jeito de falar</label><textarea name="sobre" rows="3" maxlength="4000" ${dis}>${esc(ag.sobre)}</textarea>
   <label>Regras extras <span class="muted">(opcional)</span></label><textarea name="instrucoes" rows="3" maxlength="4000" placeholder="Ex.: não fale de preço do Guilda, sempre ofereça uma call de 15 minutos…" ${dis}>${esc(ag.instrucoes)}</textarea>
   <label class="check"><input type="checkbox" name="organizar" value="1" ${ag.organizar ? 'checked' : ''} ${dis}> <b>Organizar as conversas da equipe</b> <small class="muted">30 minutos depois da última mensagem de uma conversa em que alguém da equipe respondeu, ${esc(agPrimeiro)} lê o chat e preenche a ficha, o valor, a etapa do funil e uma nota interna. Ela não escreve para o cliente. Também dá para pedir na hora pelo botão na ficha.</small></label>
@@ -65,9 +68,18 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
   </div>
   <small class="muted">Preço por milhão de tokens (entrada / saída). Organizar a ficha é uma tarefa simples: o Haiku dá conta e custa bem menos. O gasto aparece no card Créditos da IA, no Início.</small>
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button></div>` : ''}
-  <p class="muted"><small>Ele assina como *${esc(agPrimeiro)}*, só responde com o que está nos projetos, manda as imagens cadastradas e para de responder quando alguém da equipe escreve na conversa.</small></p>
+  <p class="muted"><small>Ele assina como *${esc(agPrimeiro)}*, só responde com o que ${condominio ? 'o condomínio cadastrou' : 'está nos projetos, manda as imagens cadastradas'} e para de responder quando alguém da equipe escreve na conversa.</small></p>
 </form>`;
 
+    // No condomínio o menu do WhatsApp é o fluxo próprio do Typebot (bem maior que o editor simples daqui):
+    // o painel não edita nem publica por cima dele.
+    const menuTypebot = `<div class="card"><h2>${icon('bot')} Menu do WhatsApp</h2>
+<p class="muted" style="margin-top:-6px">Os botões do menu (regras, telefones, reservas, chamados…) são o fluxo do condomínio no Typebot. Quem toca num botão é respondido por ele; quem escreve livre fala com o assistente, se estiver ligado, ou com a equipe.</p>
+${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TYPEBOT_PUBLIC_ID)}.</small>` : ''}</div>`;
+    if (condominio) {
+      const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${menuTypebot}</div>`;
+      return render(req, reply, { title: 'Assistente', active: 'bot', body });
+    }
     const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${err}
 <div class="botgrid">
 <form id="bot-editor" class="card" method="post" action="/painel/bot">
@@ -99,6 +111,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
 
   app.post<{ Body: Record<string, string> }>('/painel/bot', async (req, reply) => {
     if (!requireAdmin(req, reply)) return;
+    if (condominio) return back(reply, '/painel/bot', { erro: 'No condomínio o menu do WhatsApp é editado no Typebot.' });
     const b = req.body ?? {};
     const n = Math.min(Number(b.n) || 0, 10);
     const opcoes = [];

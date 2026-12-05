@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
+import { condominio, marca } from '../perfil.js';
 import { one, query, tx } from '../db.js';
 import { typebotEditavel } from '../crm/fluxo.js';
 import { whatsappEnabled } from '../whatsapp/client.js';
@@ -50,7 +51,20 @@ export async function configuracoesRoutes(app: FastifyInstance) {
   app.get<{ Querystring: Record<string, string> }>(URL_BASE, async (req, reply) => {
     const me = req.usuario!;
     const admin = me.papel === 'admin';
-    const abas: [string, string, string][] = admin
+    const abas: [string, string, string][] = condominio
+      ? // Modo condomínio: Equipe tem item próprio no menu; sem projetos/funil.
+        admin
+        ? [
+            ['usuarios', 'users', 'Equipe'],
+            ['conta', 'user', 'Minha conta'],
+            ['integracoes', 'plug', 'Integrações'],
+            ['app', 'phone', 'App'],
+          ]
+        : [
+            ['conta', 'user', 'Minha conta'],
+            ['app', 'phone', 'App'],
+          ]
+      : admin
       ? [
           ['projetos', 'folder', 'Projetos e etapas'],
           ['usuarios', 'users', 'Equipe'],
@@ -62,8 +76,9 @@ export async function configuracoesRoutes(app: FastifyInstance) {
           ['conta', 'user', 'Minha conta'],
           ['app', 'phone', 'App'],
         ];
-    const atual = abas.some(([k]) => k === req.query.aba) ? req.query.aba : abas[0][0];
-    const tabs = `<nav class="tabs">${abas.map(([k, ic, t]) => `<a class="${k === atual ? 'on' : ''}" href="${aba(k)}">${icon(ic)}${t}</a>`).join('')}</nav>`;
+    const atual = abas.some(([k]) => k === req.query.aba) ? req.query.aba : condominio ? 'conta' : abas[0][0];
+    const equipe = condominio && atual === 'usuarios';
+    const tabs = equipe ? '' : `<nav class="tabs">${abas.filter(([k]) => !condominio || k !== 'usuarios').map(([k, ic, t]) => `<a class="${k === atual ? 'on' : ''}" href="${aba(k)}">${icon(ic)}${t}</a>`).join('')}</nav>`;
     let conteudo = '';
 
     if (atual === 'projetos') {
@@ -168,12 +183,12 @@ ${projetos.map(bloco).join('')}`;
 <p class="muted" style="margin-top:-6px"><small>${emailEnabled() ? 'A pessoa recebe um e-mail com o link para criar o próprio usuário e senha.' : 'O envio de e-mail não está configurado: o painel gera o link para você mandar.'} O link vale 7 dias.</small></p>
 <form method="post" action="/painel/convites">
 <div class="row"><div class="grow"><label>Nome</label><input name="nome" required maxlength="80"></div><div class="grow"><label>E-mail</label><input name="email" type="email" required autocapitalize="none"></div></div>
-<div class="row"><div class="grow"><label>Perfil</label><select name="papel"><option value="atendente">Atendente: conversas e leads</option><option value="admin">Administrador: tudo</option></select></div></div>
+<div class="row"><div class="grow"><label>Perfil</label><select name="papel"><option value="atendente">${condominio ? 'Equipe: conversas, chamados e moradores' : 'Atendente: conversas e leads'}</option><option value="admin">Administrador: tudo</option></select></div></div>
 <div class="row" style="margin-top:12px"><button>${icon('mail')}Enviar convite</button></div></form></div>
 ${pendentes}
 <details class="card"><summary><b>Criar acesso direto (sem e-mail)</b></summary><form method="post" action="/painel/usuarios/novo" style="margin-top:10px">
 <div class="row"><div class="grow"><label>Nome</label><input name="nome" required></div><div class="grow"><label>Usuário (login)</label><input name="usuario" required autocapitalize="none" pattern="[a-zA-Z0-9._-]{3,40}" title="3 a 40 letras, números, ponto, traço"></div></div>
-<div class="row"><div class="grow"><label>Senha inicial</label><input name="senha" type="password" required minlength="8" autocomplete="new-password"></div><div class="grow"><label>Perfil</label><select name="papel"><option value="atendente">Atendente: conversas e leads</option><option value="admin">Administrador: tudo</option></select></div></div>
+<div class="row"><div class="grow"><label>Senha inicial</label><input name="senha" type="password" required minlength="8" autocomplete="new-password"></div><div class="grow"><label>Perfil</label><select name="papel"><option value="atendente">${condominio ? 'Equipe: conversas, chamados e moradores' : 'Atendente: conversas e leads'}</option><option value="admin">Administrador: tudo</option></select></div></div>
 <div class="row" style="margin-top:12px"><button>${icon('plus')}Adicionar</button></div></form></details>
 <div class="card"><h2>Equipe</h2><div class="list-simple">${usuarios
         .map(
@@ -242,14 +257,14 @@ ${
 
     if (atual === 'app') {
       conteudo = `<div class="card" id="push-card" data-chave="${esc((await vapid()).publicKey)}"><h2>${icon('bell')} Notificações neste aparelho</h2>
-<p class="muted" style="margin-top:-6px"><small>Receba no celular ou no computador o que acontece no CRM, mesmo com o app fechado. Ative em cada aparelho que quiser.</small></p>
+<p class="muted" style="margin-top:-6px"><small>Receba no celular ou no computador o que acontece no painel, mesmo com o app fechado. Ative em cada aparelho que quiser.</small></p>
 <div class="flash erro" id="push-ios" hidden>${icon('info')}<span>No iPhone, primeiro instale o app na tela de início (instruções abaixo) e abra por ele. Depois volte aqui para ativar.</span></div>
 <div class="flash erro" id="push-bloq" hidden>${icon('info')}<span>As notificações estão bloqueadas neste navegador. Libere nas configurações do site ou do app e tente de novo.</span></div>
 <div class="row" style="margin:10px 0"><button id="push-on">${icon('bell')}Ativar notificações</button><button class="sec" id="push-teste" hidden>Enviar um teste</button><button class="ghost" id="push-off" hidden>Desativar neste aparelho</button></div>
 <div id="push-prefs" hidden>${TIPOS.map((t) => `<label class="check"><input type="checkbox" data-pref="${t.tipo}" checked> <b>${esc(t.nome)}</b> <small class="muted">${esc(t.desc)}</small></label>`).join('')}</div>
 <small class="muted" id="push-st"></small></div>
-<div class="card"><h2>${icon('download')} Instalar o CRM como app</h2>
-<p>O CRM funciona como um aplicativo: ícone na tela inicial, abre em tela cheia e sem barra do navegador.</p>
+<div class="card"><h2>${icon('download')} Instalar ${condominio ? "a Central" : "o CRM"} como app</h2>
+<p>${condominio ? "A Central funciona" : "O CRM funciona"} como um aplicativo: ícone na tela inicial, abre em tela cheia e sem barra do navegador.</p>
 <div class="row" style="margin:12px 0"><button id="instalar" hidden>${icon('download')}Instalar agora</button></div>
 <h3>Android (Chrome)</h3><p>Menu ⋮ → <b>Instalar app</b> (ou "Adicionar à tela inicial").</p>
 <h3>iPhone (Safari)</h3><p>Botão Compartilhar <b>⬆︎</b> → <b>Adicionar à Tela de Início</b>.</p>
@@ -257,7 +272,7 @@ ${
     }
 
     const body = `<div class="wrap">${tabs}${flash(req.query)}<div class="stack">${conteudo}</div></div>`;
-    return render(req, reply, { title: admin ? 'Configurações' : 'Minha conta', active: 'config', body });
+    return render(req, reply, { title: equipe ? 'Equipe' : admin && !condominio ? 'Configurações' : 'Minha conta', active: equipe ? 'equipe' : 'config', body });
   });
 
   // ---------------------------------------------------------------- projetos
@@ -458,7 +473,7 @@ ${
   });
 
   app.post('/painel/push/teste', async (req) => {
-    await notificar({ tipo: 'avisos', usuarios: [req.usuario!.id], titulo: 'JapaX CRM', corpo: 'Notificações ativadas neste aparelho. ✅', url: '/painel/inicio' });
+    await notificar({ tipo: 'avisos', usuarios: [req.usuario!.id], titulo: marca.app, corpo: 'Notificações ativadas neste aparelho. ✅', url: '/painel/inicio' });
     return { ok: true };
   });
 

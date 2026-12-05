@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { condominio, marca } from '../perfil.js';
 import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { CSS, CSS_HASH, JS, JS_HASH } from './static.js';
@@ -17,15 +18,17 @@ for (const name of ICONS) {
 }
 
 const MANIFEST = JSON.stringify({
-  name: 'JapaX CRM',
-  short_name: 'JapaX CRM',
-  description: 'Conversas do WhatsApp, funil de leads e bot de atendimento da JapaX.',
+  name: marca.app,
+  short_name: marca.app,
+  description: condominio
+    ? `Conversas do WhatsApp, chamados, avisos e moradores ${marca.quem}.`
+    : 'Conversas do WhatsApp, funil de leads e bot de atendimento da JapaX.',
   id: '/painel/inicio',
   start_url: '/painel/inicio',
   scope: '/',
   display: 'standalone',
-  background_color: '#15131f',
-  theme_color: '#15131f',
+  background_color: marca.cor,
+  theme_color: marca.cor,
   lang: 'pt-BR',
   icons: [
     { src: '/static/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -34,7 +37,7 @@ const MANIFEST = JSON.stringify({
   ],
   shortcuts: [
     { name: 'Conversas', url: '/painel/conversas' },
-    { name: 'Funil', url: '/painel/funil' },
+    condominio ? { name: 'Chamados', url: '/painel/chamados' } : { name: 'Funil', url: '/painel/funil' },
   ],
 });
 
@@ -51,7 +54,7 @@ self.addEventListener('fetch',e=>{
 });
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{};}catch(_){d={body:e.data&&e.data.text()};}
-  e.waitUntil(self.registration.showNotification(d.title||'JapaX CRM',{body:d.body||'',icon:'/static/icon-192.png',badge:'/static/icon-192.png',tag:d.tag,renotify:true,data:{url:d.url||'/painel/inicio'}}));
+  e.waitUntil(self.registration.showNotification(d.title||${JSON.stringify(marca.app)},{body:d.body||'',icon:'/static/icon-192.png',badge:'/static/icon-192.png',tag:d.tag,renotify:true,data:{url:d.url||'/painel/inicio'}}));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();const url=(e.notification.data&&e.notification.data.url)||'/painel/inicio';
@@ -75,7 +78,7 @@ export async function pwaRoutes(app: FastifyInstance) {
       .send(
         authPage(
           'Sem conexão',
-          `<div class="card" style="text-align:center"><div class="brand" style="justify-content:center"><span class="mark">JX</span></div>${icon('info')}<h1 style="margin:8px 0">Sem conexão</h1><p class="muted">Verifique a internet e tente de novo.</p><button onclick="location.reload()">Tentar de novo</button></div>`,
+          `<div class="card" style="text-align:center"><div class="brand" style="justify-content:center"><span class="mark">${marca.sigla}</span></div>${icon('info')}<h1 style="margin:8px 0">Sem conexão</h1><p class="muted">Verifique a internet e tente de novo.</p><button onclick="location.reload()">Tentar de novo</button></div>`,
         ),
       ),
   );

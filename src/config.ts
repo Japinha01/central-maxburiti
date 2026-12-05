@@ -25,6 +25,11 @@ const schema = z.object({
   PORT: z.coerce.number().default(3100),
   HOST: z.string().default('0.0.0.0'),
 
+  // condominio = Central do condomínio (menu, telas e palavras de condomínio); crm = CRM de vendas da JapaX.
+  PERFIL: z.enum(['condominio', 'crm']).default('condominio'),
+  // Nome do condomínio mostrado no painel, no app e nos e-mails (modo condomínio).
+  CONDOMINIO_NOME: z.string().default('Residencial Max Buriti'),
+
   DATABASE_URL: z.string().default('postgres://crm:crm@localhost:5432/crm'),
 
   WA_PHONE_NUMBER_ID: optional,

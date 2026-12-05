@@ -37,7 +37,9 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
 
 ## Etapas
 
-1. **Base**: migração 017, `PERFIL` no config, menu e nomes do modo condomínio.
+1. **Base** ✅: migração 017, `PERFIL` no config (`src/perfil.ts`), menu e nomes do modo condomínio, marca verde/laranja,
+   telas Chamados (quadro por status, só leitura) e Moradores (unidades e vagas, só leitura). A tela Assistente não edita nem
+   publica o fluxo do Typebot no condomínio. Testes do modo condomínio em `test/condominio.test.ts`; `crm.test.ts` roda com `PERFIL=crm`.
 2. **Moradores e vagas**: tela Moradores, importar planilha de vagas (xlsx/csv), ligar contato ↔ unidade.
 3. **Chamados**: receber o Flow de chamado, quadro por status, detalhe com histórico, mudar status
    avisando o morador (template de utilidade `chamado_atualizado`), chamado de unidade → construtora.

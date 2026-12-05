@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { condominio, marca, termo } from '../perfil.js';
 import { one, query } from '../db.js';
 import { displayName, type Lead } from '../crm/leads.js';
 import { cancelarTransmissao, contarPublico, criarTransmissao, resumoEnvios, setOptout, type FiltroPublico, type Transmissao } from '../crm/transmissoes.js';
@@ -47,17 +48,18 @@ export async function transmissoesRoutes(app: FastifyInstance) {
     const etapaOpts: [number, string][] = etapas.filter((e) => !f.projeto || e.projeto_id === f.projeto).map((e) => [e.id, `${projetos.find((p) => p.id === e.projeto_id)?.nome ?? ''} · ${e.nome}`]);
     const filtros = `
 <div class="row" style="flex-wrap:wrap">
-  ${sel('projeto', projetos.map((p) => [p.id, p.nome]), f.projeto, 'Todos os projetos')}
-  ${sel('etapa', etapaOpts, f.etapa, 'Todas as etapas')}
+  ${condominio ? '' : sel('projeto', projetos.map((p) => [p.id, p.nome]), f.projeto, 'Todos os projetos')}
+  ${condominio ? '' : sel('etapa', etapaOpts, f.etapa, 'Todas as etapas')}
   ${sel('etiqueta', etiquetas.map((e) => [e.t, `#${e.t}`]), f.etiqueta, 'Qualquer etiqueta')}
   ${sel('dias', [[1, 'Falou nas últimas 24h'], [7, 'Falou nos últimos 7 dias'], [30, 'Falou nos últimos 30 dias'], [90, 'Falou nos últimos 90 dias']], f.dias, 'Qualquer data')}
 </div>`;
     const status = (t: Transmissao) =>
       t.status === 'enviando' ? '<span class="chip bot">Enviando</span>' : t.status === 'cancelada' ? '<span class="chip bloq">Cancelada</span>' : '<span class="chip ok">Concluída</span>';
     const body = `<div class="wrap stack">
-<div><h1>Transmissões</h1><p class="muted" style="margin:4px 0 0">Envie um template aprovado para vários contatos de uma vez. Cada pessoa recebe no privado, como uma conversa normal, e a resposta cai na caixa de entrada.</p></div>
+<div class="row"><div class="grow"><h1>${termo.Transmissoes}</h1><p class="muted" style="margin:4px 0 0">${condominio ? 'Mande um aviso (mensagem aprovada pela Meta) para os moradores de uma vez.' : 'Envie um template aprovado para vários contatos de uma vez.'} Cada pessoa recebe no privado, como uma conversa normal, e a resposta cai na caixa de entrada.</p></div>
 ${flash(req.query)}
-<div class="card"><h2>${icon('rocket')} Nova transmissão</h2>
+${condominio ? '<a class="btn sec sm" href="/painel/templates">Mensagens aprovadas</a>' : ''}</div>
+<div class="card"><h2>${icon(condominio ? 'megaphone' : 'rocket')} ${condominio ? 'Novo aviso' : 'Nova transmissão'}</h2>
 ${
   tpls.length
     ? `<form method="get" action="/painel/transmissoes" id="tx-filtro">
@@ -66,7 +68,7 @@ ${
 </form>
 <form method="post" action="/painel/transmissoes" class="tplform" data-nome="{nome}" style="margin-top:14px">
   ${['projeto', 'etapa', 'etiqueta', 'dias'].map((k) => `<input type="hidden" name="${k}" value="${esc(String((f as any)[k] ?? ''))}">`).join('')}
-  <label>Nome da transmissão<input name="nome" required maxlength="80" placeholder="Ex.: Novidade do Guilda - dezembro"></label>
+  <label>Nome ${condominio ? 'do aviso' : 'da transmissão'}<input name="nome" required maxlength="80" placeholder="${condominio ? 'Ex.: Manutenção da piscina - dezembro' : 'Ex.: Novidade do Guilda - dezembro'}"></label>
   <label>Template</label>
   <select name="template" required><option value="">Escolha um template aprovado…</option>${tpls
     .map((t) => `<option value="${esc(t.name)}|${esc(t.language)}" data-body="${esc(t.body)}" data-vars="${t.vars}" data-custo="${custoTemplate(t.category)}">${esc(t.name)} · ${CAT[t.category] ?? t.category} · ${reais(custoTemplate(t.category))} cada · ${reais(custoTemplate(t.category) * publico.total)} no total</option>`)
@@ -75,7 +77,7 @@ ${
   <div class="tplvars"></div><div class="tplprev" hidden></div>
   <div class="row" style="justify-content:flex-end"><button ${publico.total ? '' : 'disabled'} data-confirm="Enviar para ${publico.total} contato(s)? Não dá para desfazer as mensagens já enviadas.">${icon('send')}Enviar para ${publico.total}</button></div>
 </form>
-<p class="muted" style="margin:10px 0 0"><small>A Meta limita quantas pessoas novas a conta pode alcançar por dia, e marketing para quem não pediu derruba a qualidade do número. Quem responder SAIR não recebe as próximas transmissões.</small></p>`
+<p class="muted" style="margin:10px 0 0"><small>A Meta limita quantas pessoas novas a conta pode alcançar por dia, e marketing para quem não pediu derruba a qualidade do número. Quem responder SAIR não recebe ${condominio ? 'os próximos avisos' : 'as próximas transmissões'}.</small></p>`
     : `<p class="muted">Nenhum template aprovado ainda. <a href="/painel/templates">Ver templates</a></p>`
 }
 </div>
@@ -87,10 +89,10 @@ ${
                 `<a href="/painel/transmissoes/${t.id}"><span class="grow"><b>${esc(t.nome)}</b><br><small class="muted">${esc(t.template)} · ${dataHora(t.criado_em)}</small></span><small>${t.enviados}/${t.total}${t.falhas ? ` · ${t.falhas} falha(s)` : ''}</small>${status(t)}</a>`,
             )
             .join('')}</div>`
-        : '<p class="muted">Nenhuma transmissão ainda.</p>'
+        : `<p class="muted">Nenhum${condominio ? ' aviso' : 'a transmissão'} ainda.</p>`
     }</div>
 </div>`;
-    return render(req, reply, { title: 'Transmissões', active: 'transmissoes', body });
+    return render(req, reply, { title: termo.Transmissoes, active: 'transmissoes', body });
   });
 
   app.post<{ Body: Record<string, string> }>('/painel/transmissoes', async (req, reply) => {
@@ -138,7 +140,7 @@ ${
     const stat = (k: string, v: number) => `<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
     const body = `<div class="wrap stack">
 <div class="row"><div class="grow"><h1>${esc(t.nome)}</h1><p class="muted" style="margin:4px 0 0">Template ${esc(t.template)} · ${dataHora(t.criado_em)}${t.autor ? ` · por ${esc(t.autor)}` : ''}</p></div>
-${t.status === 'enviando' ? `<form method="post" action="/painel/transmissoes/${t.id}/cancelar"><button class="danger sm" data-confirm="Parar a transmissão? Quem já recebeu não tem como desfazer.">${icon('pause')}Parar</button></form>` : ''}</div>
+${t.status === 'enviando' ? `<form method="post" action="/painel/transmissoes/${t.id}/cancelar"><button class="danger sm" data-confirm="Parar ${condominio ? 'o aviso' : 'a transmissão'}? Quem já recebeu não tem como desfazer.">${icon('pause')}Parar</button></form>` : ''}</div>
 ${flash(req.query)}
 ${t.corpo ? `<div class="card"><div class="tplprev" style="align-self:flex-start">${esc(t.corpo.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => t.params[Number(n) - 1] ?? m))}</div></div>` : ''}
 <div class="stats">${stat('Contatos', r.total)}${stat('Na fila', r.pendente)}${stat('Entregues', r.entregue)}${stat('Lidas', r.lido)}${stat('Responderam', r.respondeu)}${stat('Falhas', r.falhou)}</div>
@@ -169,7 +171,7 @@ ${t.corpo ? `<div class="card"><div class="tplprev" style="align-self:flex-start
     if (!requireAdmin(req, reply)) return;
     const tpls = await listTemplatesTodos();
     const body = `<div class="wrap stack">
-<div><h1>Templates</h1><p class="muted" style="margin:4px 0 0">Mensagens prontas aprovadas pela Meta. São as únicas que dá para mandar para quem não escreveu nas últimas 24h e as únicas que vão em transmissão.</p></div>
+<div><h1>${condominio ? "Mensagens aprovadas" : "Templates"}</h1><p class="muted" style="margin:4px 0 0">Mensagens prontas aprovadas pela Meta. São as únicas que dá para mandar para quem não escreveu nas últimas 24h e as únicas que vão em ${termo.transmissoes === "avisos" ? "aviso" : "transmissão"}.</p></div>
 ${flash(req.query)}
 <div class="card"><h2>${icon('plus')} Novo template</h2>
 <form method="post" action="/painel/templates" class="stack" style="gap:10px">
@@ -181,7 +183,7 @@ ${flash(req.query)}
   <div><label>Texto</label><textarea name="corpo" required maxlength="1024" rows="4" placeholder="Oi, {{1}}! Sua proposta do {{2}} está pronta. Posso te enviar os detalhes por aqui?"></textarea>
   <small class="muted">Use {{1}}, {{2}}… para as partes que mudam (ex.: {{1}} = nome). A Meta não aceita variável no começo nem no fim do texto.</small></div>
   <div><label>Exemplo de cada variável, separados por ponto e vírgula</label><input name="exemplos" placeholder="Maria; Guilda"></div>
-  <div><label>Rodapé (opcional)</label><input name="rodape" maxlength="60" placeholder="JapaX Softwares"></div>
+  <div><label>Rodapé (opcional)</label><input name="rodape" maxlength="60" placeholder="${esc(condominio ? marca.sub : 'JapaX Softwares')}"></div>
   <div class="row" style="justify-content:flex-end"><button>${icon('send')}Mandar para aprovação</button></div>
 </form></div>
 <div class="card"><h2>Na conta</h2>${
@@ -189,13 +191,13 @@ ${flash(req.query)}
         ? `<div class="list-simple">${tpls
             .map((t) => {
               const [n, c] = STATUS_TPL[t.status] ?? [t.status, ''];
-              return `<a><span class="grow"><b>${esc(t.name)}</b> <small class="muted">${esc(t.language)} · ${CAT[t.category] ?? esc(t.category)}${t.midia ? ' · com mídia (o CRM ainda não envia)' : ''}</small><br><small class="muted">${esc(t.body)}</small>${t.motivo ? `<br><small style="color:var(--danger)">Motivo: ${esc(t.motivo)}</small>` : ''}</span><span class="chip ${c}">${esc(n)}</span></a>`;
+              return `<a><span class="grow"><b>${esc(t.name)}</b> <small class="muted">${esc(t.language)} · ${CAT[t.category] ?? esc(t.category)}${t.midia ? ' · com mídia (o painel ainda não envia)' : ''}</small><br><small class="muted">${esc(t.body)}</small>${t.motivo ? `<br><small style="color:var(--danger)">Motivo: ${esc(t.motivo)}</small>` : ''}</span><span class="chip ${c}">${esc(n)}</span></a>`;
             })
             .join('')}</div>`
         : '<p class="muted">Nenhum template encontrado (ou falta WA_WABA_ID no servidor).</p>'
     }<p class="muted" style="margin:10px 0 0"><small>A lista atualiza a cada 5 minutos. A análise da Meta costuma levar de minutos a algumas horas.</small></p></div>
 </div>`;
-    return render(req, reply, { title: 'Templates', active: 'templates', body });
+    return render(req, reply, { title: condominio ? 'Mensagens aprovadas' : 'Templates', active: condominio ? 'transmissoes' : 'templates', body, back: condominio ? '/painel/transmissoes' : undefined });
   });
 
   app.post<{ Body: Record<string, string> }>('/painel/templates', async (req, reply) => {
