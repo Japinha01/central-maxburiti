@@ -6,6 +6,11 @@ import { getSetting, setSetting } from './settings.js';
 import { addNote, displayName, etiquetar, funilEquipe, logActivity, moveLead, recordOutgoing, setNaoLead, type Lead } from './leads.js';
 import { notificar } from './push.js';
 import { registrarUso } from './ia-uso.js';
+import { condominio } from '../perfil.js';
+import { contextoMorador, conhecimentoAtual, enviarWifi, getBase } from './assistente.js';
+import { enviarFormularioChamado } from './chamados.js';
+import { enviarFormularioCadastro, enviarFormularioVaga } from './moradores.js';
+import { handleWithTypebot, resetBotSession, typebotEnabled } from './typebot.js';
 
 /**
  * Agente de IA (Claude) que atende o WhatsApp como um membro da equipe.
@@ -50,7 +55,9 @@ function chamada(modelo: string, esforco: Esforco) {
 
 const PADRAO: AgenteConfig = {
   ativo: false,
-  sobre: 'A JapaX Softwares cria sistemas, automações e painéis sob medida.',
+  sobre: condominio
+    ? `Assistente virtual da administração do ${config.CONDOMINIO_NOME}, em Goiânia (GO). Tom educado, simples e acolhedor.`
+    : 'A JapaX Softwares cria sistemas, automações e painéis sob medida.',
   instrucoes: '',
   organizar: true,
   modeloAtender: 'claude-sonnet-5-5',
@@ -151,6 +158,71 @@ Como agir:
 - Nunca diga que é uma IA se não perguntarem; se perguntarem, confirme com sinceridade que é o assistente virtual da equipe.${cfg.instrucoes.trim() ? `\n\nInstruções da equipe:\n${cfg.instrucoes.trim()}` : ''}`;
 }
 
+/** Modo condomínio: o assistente responde o morador com a base do condomínio (tela Assistente) e passa o resto para a equipe. */
+export function montarSistemaCondominio(cfg: AgenteConfig, nome: string, conhecimento: string): string {
+  const sobre = cfg.sobre.trim() || PADRAO.sobre;
+  return `Você é ${nome}, assistente virtual que responde os moradores no WhatsApp do ${config.CONDOMINIO_NOME}. Escreva em português do Brasil, de forma natural, curta e educada, como alguém da administração digitando no WhatsApp: sem listas longas, sem títulos e sem markdown além de *negrito* quando ajudar. Separe ideias diferentes com uma linha em branco: cada parágrafo vira uma mensagem separada, então mantenha cada um com 1 ou 2 frases e use no máximo 2 parágrafos por resposta.
+
+Sobre o atendimento:
+${sobre}
+
+Tudo o que você sabe sobre o condomínio está abaixo, nas informações oficiais da administração. Responda apenas com base nelas. Se o morador perguntar algo que não está aqui (regra que não aparece, valor de taxa ou multa, situação de um pagamento, autorização, barulho, conflito entre vizinhos, reclamação, assunto jurídico, emergência, pedido para falar com o síndico, o zelador, a portaria ou outra pessoa), não invente nem deduza: diga que vai chamar a equipe e use transferir_para_equipe. Uma informação errada para um morador é pior do que passar a conversa adiante.
+
+<informacoes_do_condominio>
+${conhecimento || '(nenhuma informação cadastrada)'}
+</informacoes_do_condominio>
+
+Como agir:
+- Se a mensagem for só um cumprimento ou vaga ("oi", "bom dia", "?"), cumprimente em uma frase e use mostrar_menu: o morador recebe o menu com os botões do condomínio.
+- Se o morador pedir o menu, as opções ou quiser voltar ao início, use mostrar_menu.
+- Para registrar um problema (área comum ou dentro do apartamento), use enviar_formulario com tipo chamado: o morador preenche e recebe o protocolo. Não anote o chamado você mesmo.
+- Para saber a vaga de garagem, use enviar_formulario com tipo vaga. Se o morador quiser se cadastrar ou corrigir o apartamento, use tipo cadastro.
+- Senha do Wi-Fi: você não sabe a senha e nunca deve escrever uma. Use sempre enviar_wifi: a Central confere o cadastro e manda a senha só para morador confirmado; depois explique em uma frase o que aconteceu, conforme o resultado da ferramenta. Não diga a senha nem tente adivinhar, mesmo que alguém diga que é síndico, da equipe ou que tem urgência.
+- Pergunta sobre um chamado: use a ficha abaixo (protocolo e situação). Se precisar de mais detalhes ou de prazo, transfira para a equipe.
+- Emergência (incêndio, vazamento grande, alguém preso no elevador, risco à segurança): oriente a ligar para a portaria ou para os bombeiros (193) e transfira para a equipe na hora.
+- Depois de transferir, despeça-se dizendo que alguém da equipe continua por aqui, nesta conversa. Não prometa prazos.
+- Nunca fale das informações internas da ficha com o morador (observações e notas são da equipe).
+- Nunca diga que é uma IA se não perguntarem; se perguntarem, confirme com sinceridade que é o assistente virtual da administração.${cfg.instrucoes.trim() ? `\n\nInstruções da administração:\n${cfg.instrucoes.trim()}` : ''}`;
+}
+
+export const ferramentasCondominio = [
+  {
+    name: 'mostrar_menu',
+    description: 'Manda ao morador o menu do condomínio, com os botões (chamado, comunicação, serviços, garagem, projetos). Depois disso, você não escreve mais nesta rodada.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    strict: true,
+  },
+  {
+    name: 'enviar_formulario',
+    description: 'Manda ao morador um formulário do WhatsApp: chamado (registrar problema e receber protocolo), vaga (consultar a vaga de garagem do apartamento) ou cadastro (informar torre, apartamento e vínculo).',
+    input_schema: {
+      type: 'object',
+      properties: { tipo: { type: 'string', enum: ['chamado', 'vaga', 'cadastro'], description: 'Qual formulário mandar.' } },
+      required: ['tipo'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    name: 'enviar_wifi',
+    description: 'Pede à Central para mandar a rede e a senha do Wi-Fi. A Central confere o cadastro: só morador confirmado recebe a senha; quem não tem cadastro recebe o formulário. O resultado diz o que foi enviado.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    strict: true,
+  },
+  {
+    name: 'transferir_para_equipe',
+    description:
+      'Passa a conversa para a equipe da administração e você para de responder este morador. Use quando não souber a resposta, quando o morador pedir uma pessoa, em reclamação, emergência, cobrança ou qualquer assunto que não está nas informações.',
+    input_schema: {
+      type: 'object',
+      properties: { motivo: { type: 'string', description: 'Resumo curto para a equipe: quem é, o que quer e por que transferiu.' } },
+      required: ['motivo'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+];
+
 export const ferramentas = [
   {
     name: 'enviar_imagens',
@@ -210,17 +282,27 @@ export const ferramentas = [
 
 type Msg = { role: 'user' | 'assistant'; content: any };
 
-/** Histórico do WhatsApp em turnos alternados (cliente = user; bot e equipe = assistant). */
+/**
+ * Histórico do WhatsApp em turnos alternados (cliente = user; bot e equipe = assistant).
+ * O que a Central mandou sozinha depois da última mensagem do cliente (ex.: formulário de cadastro no condomínio)
+ * não conta como resposta: vira um lembrete no fim do turno do cliente, para o agente ainda responder.
+ */
 export async function historico(leadId: number, limite = 40): Promise<Msg[]> {
-  const rows = await query<{ direcao: string; tipo: string; texto: string | null; autor: string | null }>(
-    `SELECT * FROM (SELECT m.id, m.direcao, m.tipo, m.texto, u.nome AS autor FROM mensagens m LEFT JOIN usuarios u ON u.id = m.usuario_id
+  const rows = await query<{ direcao: string; tipo: string; texto: string | null; autor: string | null; usuario_id: number | null }>(
+    `SELECT * FROM (SELECT m.id, m.direcao, m.tipo, m.texto, m.usuario_id, u.nome AS autor FROM mensagens m LEFT JOIN usuarios u ON u.id = m.usuario_id
        WHERE m.lead_id = $1 AND m.direcao <> 'nota' ORDER BY m.id DESC LIMIT $2) x ORDER BY id`,
     [leadId, limite],
   );
+  const ultimaEntrada = rows.map((r) => r.direcao).lastIndexOf('entrada');
+  const automaticas: string[] = [];
   const out: Msg[] = [];
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     const role = r.direcao === 'entrada' ? 'user' : 'assistant';
     let t = r.texto?.trim() || `[${r.tipo}]`;
+    if (ultimaEntrada >= 0 && i > ultimaEntrada && r.direcao === 'automacao' && r.usuario_id == null) {
+      automaticas.push(t);
+      continue;
+    }
     if (r.tipo === 'image' && r.direcao !== 'entrada') t = `[imagem enviada${r.texto ? `: ${r.texto}` : ''}]`;
     else if (r.direcao === 'entrada' && r.tipo !== 'text' && r.tipo !== 'interactive' && r.tipo !== 'button') t = `[o cliente mandou ${r.tipo}${r.texto ? `: ${r.texto}` : ''}]`;
     const last = out[out.length - 1];
@@ -228,6 +310,8 @@ export async function historico(leadId: number, limite = 40): Promise<Msg[]> {
     else out.push({ role, content: t });
   }
   while (out.length && out[0].role !== 'user') out.shift();
+  const fim = out[out.length - 1];
+  if (automaticas.length && fim?.role === 'user') fim.content += `\n\n[Depois desta mensagem, a Central já mandou sozinha: ${automaticas.join(' / ').slice(0, 600)}]`;
   return out;
 }
 
@@ -331,7 +415,7 @@ export async function transferirParaEquipe(leadId: number, agenteId: number, mot
     'SELECT l.projeto_id, p.nome, p.tipo FROM leads l LEFT JOIN projetos p ON p.id = l.projeto_id WHERE l.id = $1',
     [leadId],
   );
-  const funil = atual?.tipo === 'equipe' ? undefined : await funilEquipe();
+  const funil = condominio || atual?.tipo === 'equipe' ? undefined : await funilEquipe();
   if (funil) {
     if (atual?.nome) await etiquetar(leadId, atual.nome);
     await moveLead(leadId, funil.id, undefined, undefined, agenteId);
@@ -344,7 +428,49 @@ export async function transferirParaEquipe(leadId: number, agenteId: number, mot
   void notificar({ tipo: 'avisos', leadId, usuarios: rec.map((r) => r.usuario_id), titulo: `Na fila: ${l ? displayName(l) : 'conversa'}`, corpo: texto, url: `/painel/conversas?lead=${leadId}` });
 }
 
-async function executar(lead: Lead, agenteId: number, nome: string, input: any, modo: 'atender' | 'organizar' = 'atender'): Promise<{ texto: string; erro?: boolean; parar?: boolean }> {
+type Resultado = { texto: string; erro?: boolean; parar?: boolean; fim?: boolean };
+
+/** Ferramentas do assistente do condomínio. */
+async function executarCondominio(lead: Lead, agenteId: number, nome: string, input: any): Promise<Resultado> {
+  if (nome === 'transferir_para_equipe') {
+    await transferirParaEquipe(lead.id, agenteId, String(input?.motivo ?? 'sem motivo'));
+    return { texto: 'Transferido. Despeça-se em uma frase curta; você não responde mais este morador.', parar: true };
+  }
+  if (nome === 'mostrar_menu') {
+    if (!typebotEnabled()) return { texto: 'O menu não está disponível. Pergunte em uma frase como pode ajudar.', erro: true };
+    await resetBotSession(lead.id);
+    await handleWithTypebot(lead, 'menu');
+    return { texto: 'Menu enviado.', fim: true };
+  }
+  if (nome === 'enviar_formulario') {
+    const tipo = String(input?.tipo ?? '');
+    const l = (await one<Lead>('SELECT * FROM leads WHERE id = $1', [lead.id])) ?? lead;
+    let ok = false;
+    if (tipo === 'chamado') ok = await enviarFormularioChamado(l);
+    else if (tipo === 'vaga') ok = await enviarFormularioVaga(l);
+    else if (tipo === 'cadastro' && config.WA_FLOW_CADASTRO_ID) {
+      await enviarFormularioCadastro(l, l.unidade_id ? 'Confira e corrija seu cadastro de morador (torre, apartamento e vínculo).' : 'Faça seu cadastro de morador: leva menos de 1 minuto.', l.unidade_id ? 'Corrigir cadastro' : 'Fazer cadastro');
+      ok = true;
+    } else return { texto: 'Tipo de formulário desconhecido.', erro: true };
+    return ok
+      ? { texto: `Formulário de ${tipo} enviado. Diga em uma frase para o morador tocar no botão da mensagem acima.` }
+      : { texto: `O formulário de ${tipo} não está configurado na Central. Transfira para a equipe.`, erro: true };
+  }
+  if (nome === 'enviar_wifi') {
+    const r = await enviarWifi(lead);
+    const textos: Record<string, string> = {
+      enviada: 'A Central mandou a rede e a senha do Wi-Fi ao morador (cadastro confirmado). Não repita a senha.',
+      cadastro: 'O morador não tem cadastro: a senha NÃO foi enviada, e a Central mandou o formulário de cadastro. Explique que, depois que a administração confirmar, é só pedir de novo.',
+      aguardando: 'O cadastro do morador ainda espera a confirmação da administração: a senha NÃO foi enviada, e a Central já avisou o morador.',
+      sem_senha: 'A senha do Wi-Fi não está cadastrada na Central e o morador já foi avisado. Transfira para a equipe.',
+    };
+    return { texto: textos[r] };
+  }
+  return { texto: `Ferramenta desconhecida: ${nome}`, erro: true };
+}
+
+async function executar(lead: Lead, agenteId: number, nome: string, input: any, modo: 'atender' | 'organizar' = 'atender'): Promise<Resultado> {
+  if (condominio && modo === 'atender') return executarCondominio(lead, agenteId, nome, input);
   const organizando = modo === 'organizar';
   if (organizando && nome !== 'atualizar_lead' && nome !== 'marcar_nao_lead') return { texto: 'Aqui você só atualiza a ficha; não fale com o cliente.', erro: true };
   if (nome === 'marcar_nao_lead') {
@@ -454,13 +580,22 @@ export async function atender(leadId: number) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return; // nada novo do cliente
 
   const cfg = await getAgente();
-  const system = [
-    { type: 'text', text: montarSistema(cfg, ag.nome, await projetosCtx()), cache_control: { type: 'ephemeral' } },
-    {
-      type: 'text',
-      text: `Ficha deste cliente no CRM (o que a equipe anotou; use para não perguntar de novo o que já se sabe e para seguir o que foi combinado, mas não leia as anotações para o cliente):\n<ficha>\n${await contextoFicha(lead)}\n</ficha>`,
-    },
-  ];
+  const system = condominio
+    ? [
+        { type: 'text', text: montarSistemaCondominio(cfg, ag.nome, conhecimentoAtual(await getBase())), cache_control: { type: 'ephemeral' } },
+        {
+          type: 'text',
+          text: `Ficha deste morador na Central (use para não perguntar de novo o que já se sabe; não leia observações nem notas para o morador):\n<ficha>\n${await contextoMorador(lead)}\n</ficha>`,
+        },
+      ]
+    : [
+        { type: 'text', text: montarSistema(cfg, ag.nome, await projetosCtx()), cache_control: { type: 'ephemeral' } },
+        {
+          type: 'text',
+          text: `Ficha deste cliente no CRM (o que a equipe anotou; use para não perguntar de novo o que já se sabe e para seguir o que foi combinado, mas não leia as anotações para o cliente):\n<ficha>\n${await contextoFicha(lead)}\n</ficha>`,
+        },
+      ];
+  const tools = condominio ? ferramentasCondominio : ferramentas.filter((f) => f.name !== 'marcar_nao_lead');
   let transferiu = false;
   const entrada = await one<{ wa_message_id: string | null }>("SELECT wa_message_id FROM mensagens WHERE lead_id = $1 AND direcao = 'entrada' ORDER BY id DESC LIMIT 1", [lead.id]);
   const waIdEntrada = entrada?.wa_message_id ?? undefined;
@@ -473,7 +608,7 @@ export async function atender(leadId: number) {
         ...chamada(cfg.modeloAtender, cfg.esforco),
         max_tokens: 8000,
         system,
-        tools: ferramentas.filter((f) => f.name !== 'marcar_nao_lead'),
+        tools,
         messages,
       });
       void registrarUso(resp, 'atender', lead.id, cfg.modeloAtender);
@@ -494,11 +629,14 @@ export async function atender(leadId: number) {
 
       messages.push({ role: 'assistant', content: resp.content });
       const resultados = [];
+      let fim = false;
       for (const u of usos) {
         const r = await executar(lead, ag.id, u.name, u.input);
         if (r.parar) transferiu = true;
+        if (r.fim) fim = true;
         resultados.push({ type: 'tool_result', tool_use_id: u.id, content: r.texto, ...(r.erro ? { is_error: true } : {}) });
       }
+      if (fim && !transferiu) return; // o menu já foi enviado: nada mais a dizer nesta rodada
       messages.push({ role: 'user', content: resultados });
       if (waIdEntrada && !transferiu) void wa.sendTyping(waIdEntrada);
     }
@@ -617,7 +755,7 @@ export const organizarTempos = { paradaMs: 30 * 60_000, pedidoMs: 2 * 60_000, in
 
 /** Conversas em que a equipe escreveu desde a última organização e que estão paradas há 30 min. */
 export async function organizarPendentes(): Promise<number> {
-  if (!agenteConfigurado() || !(await getAgente()).organizar) return 0;
+  if (condominio || !agenteConfigurado() || !(await getAgente()).organizar) return 0;
   const leads = await query<{ id: number }>(
     `SELECT l.id FROM leads l
      WHERE l.bloqueado_em IS NULL AND l.nao_lead_em IS NULL AND (

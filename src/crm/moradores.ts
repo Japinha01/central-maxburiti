@@ -101,7 +101,7 @@ export const resumoCadastro = (c: DadosCadastro) =>
 
 const MAX_PEDIDOS = 3;
 
-async function enviarFormularioCadastro(lead: Lead, corpo: string, botao = 'Fazer cadastro') {
+export async function enviarFormularioCadastro(lead: Lead, corpo: string, botao = 'Fazer cadastro') {
   await enviarAoMorador(
     lead,
     `${corpo}\n[formulário: ${botao}]`,

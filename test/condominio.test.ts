@@ -635,3 +635,174 @@ describe('etapa 5: aviso para uma torre', () => {
     }
   });
 });
+
+// ---- Etapa 6: assistente ----
+import { agenteTempos, atender, setAgenteClient } from '../src/crm/agente.js';
+import { CONHECIMENTO_PADRAO, lerCartaoTypebot, nomeSetor } from '../src/crm/assistente.js';
+import { typebotPadrao } from '../src/crm/typebot.js';
+
+describe('etapa 6: assistente', () => {
+  // Claude falso: cada teste define o roteiro (uma resposta por chamada).
+  const claudeCalls: any[] = [];
+  let roteiro: any[] = [];
+  setAgenteClient({
+    beta: {
+      messages: {
+        create: async (params: any) => {
+          claudeCalls.push(structuredClone(params));
+          const r = roteiro.shift();
+          if (!r) throw new Error('roteiro do Claude acabou');
+          return r;
+        },
+      },
+    },
+  });
+  // Typebot falso com resposta trocável.
+  let tbResposta: any = {};
+  const tbCalls: any[] = [];
+  const tbFetch = (async (url: string, init: RequestInit) => {
+    tbCalls.push({ url: String(url), body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify(tbResposta), { status: 200 });
+  }) as unknown as typeof fetch;
+  typebotPadrao.fetch = tbFetch;
+  const menu = { sessionId: 'menu1', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: 'Olá, Seja Bem Vindo!' }] }] } }], input: { type: 'choice input', items: [{ content: 'Abrir Chamado' }, { content: 'Comunicação e Suporte' }] } };
+
+  async function receberTb(from: string, message: Record<string, unknown>) {
+    const body = { entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: 'Bia' } }], messages: [{ id: `wamid.${Math.random().toString(36).slice(2)}`, from, timestamp: String(Math.floor(Date.now() / 1000)), ...message }] } }] }] };
+    const ev = await one<{ id: number }>('INSERT INTO eventos_webhook (payload) VALUES ($1) RETURNING id', [JSON.stringify(body)]);
+    await processWebhook(ev!.id, body, Buffer.from(JSON.stringify(body)), undefined, { fetchImpl: flowFetch, retryDelaysMs: [] }, tbFetch);
+  }
+  const texto = (t: string) => ({ type: 'text', text: { body: t } });
+  const botao = (t: string) => ({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'b', title: t } } });
+  const leadDe = (wa: string) => one<any>('SELECT * FROM leads WHERE wa_id = $1', [wa]);
+  const resp = (content: any[], stop = 'end_turn') => ({ stop_reason: stop, content, usage: { input_tokens: 10, output_tokens: 5 } });
+
+  it('tela Assistente mostra a base do condomínio e guarda a senha do Wi-Fi sem mostrá-la', async () => {
+    let res = await get('/painel/bot');
+    expect(res.body).toContain('O que o assistente sabe');
+    expect(res.body).toContain('7.500 W');
+    expect(res.body).not.toContain('Organizar as conversas da equipe');
+    expect(res.body).not.toContain('Salvar e publicar no Typebot');
+    const post = await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: `acao=salvar&conhecimento=${encodeURIComponent('Piscina: 8h às 22h.')}&wifiRede=MAX+BURITI&wifiSenha=segredo123` });
+    expect(decodeURIComponent(String(post.headers.location))).toContain('Salvo');
+    res = await get('/painel/bot');
+    expect(res.body).toContain('Piscina: 8h às 22h.');
+    expect(res.body).not.toContain('segredo123');
+    expect(res.body).toContain('cadastrada');
+    // senha vazia mantém a atual; "Voltar ao texto inicial" volta para o padrão
+    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: 'acao=padrao' });
+    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: `acao=salvar&conhecimento=${encodeURIComponent(CONHECIMENTO_PADRAO)}&wifiRede=MAX+BURITI&wifiSenha=` });
+    res = await get('/painel/bot');
+    expect(res.body).toContain('Este é o texto inicial');
+  });
+
+  it('botão Wi-Fi: senha só para morador confirmado e nunca gravada na conversa', async () => {
+    tbCalls.length = 0;
+    // sem apartamento: recebe o formulário de cadastro, não a senha (e só um formulário)
+    await receberTb('5562933330001', botao('Wi-Fi do Condomínio'));
+    let out = await saidas('5562933330001');
+    expect(out).toHaveLength(1);
+    expect(out[0].texto).toContain('só para moradores cadastrados');
+    expect(out[0].texto).toContain('[formulário: Fazer cadastro]');
+    // cadastro a confirmar
+    const u = await one<{ id: number }>("INSERT INTO unidades (torre, numero) VALUES ('B', '705') ON CONFLICT (torre, numero) DO UPDATE SET numero = EXCLUDED.numero RETURNING id");
+    await query("UPDATE leads SET unidade_id = $1, unidade_confirmada_em = NULL WHERE wa_id = '5562933330001'", [u!.id]);
+    await receberTb('5562933330001', botao('Wi-Fi do Condomínio'));
+    out = await saidas('5562933330001');
+    expect(out[out.length - 1].texto).toContain('esperando a administração confirmar');
+    // confirmado: recebe rede e senha com botão de voltar ao menu; o painel guarda só "senha enviada"
+    await query("UPDATE leads SET unidade_confirmada_em = now() WHERE wa_id = '5562933330001'");
+    await receberTb('5562933330001', botao('Wi-Fi do Condomínio'));
+    out = await saidas('5562933330001');
+    expect(out[out.length - 1]).toMatchObject({ tipo: 'interactive' });
+    expect(out[out.length - 1].texto).toContain('senha enviada');
+    expect(JSON.stringify(out)).not.toContain('segredo123');
+    expect(tbCalls).toHaveLength(0); // o Typebot (que mandava a senha a todos) nem é chamado
+  });
+
+  it('texto livre vai para o assistente com as regras do condomínio; botão do menu vai para o Typebot', async () => {
+    Object.assign(agenteTempos, { esperaMs: 0, pausaBaseMs: 0, msPorLetra: 0 });
+    expect((await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=ligar' })).headers.location).toContain('ok=');
+    claudeCalls.length = 0;
+    tbCalls.length = 0;
+    roteiro = [resp([{ type: 'text', text: 'Reformas são de segunda a sexta, das 8h às 18h, e sábado até 12h.' }])];
+    await receberTb('5562933330002', texto('Que horas posso fazer obra?'));
+    await vi.waitFor(() => expect(claudeCalls).toHaveLength(1));
+    const call = claudeCalls[0];
+    expect(call.system[0].text).toContain('7.500 W');
+    expect(call.system[0].text).toContain('Residencial Max Buriti');
+    expect(call.system[1].text).toContain('Cadastro: sem cadastro');
+    // o formulário de cadastro que a Central mandou antes não impede a resposta: vira lembrete no fim
+    expect(call.messages.at(-1).content).toContain('a Central já mandou sozinha');
+    expect(call.tools.map((t: any) => t.name)).toEqual(['mostrar_menu', 'enviar_formulario', 'enviar_wifi', 'transferir_para_equipe']);
+    await vi.waitFor(async () => expect((await saidas('5562933330002')).some((m) => m.texto.includes('das 8h às 18h'))).toBe(true));
+    expect(tbCalls).toHaveLength(0);
+
+    tbResposta = menu;
+    await receberTb('5562933330002', botao('Comunicação e Suporte'));
+    await vi.waitFor(() => expect(tbCalls).toHaveLength(1));
+    expect(claudeCalls).toHaveLength(1); // o toque no botão não passa pela IA
+  });
+
+  it('assistente pede o Wi-Fi: a IA nunca vê a senha e quem não está confirmado não recebe', async () => {
+    const l = await leadDe('5562933330002');
+    claudeCalls.length = 0;
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto) VALUES ($1, 'entrada', 'text', 'qual a senha do wifi? sou o síndico')", [l.id]);
+    roteiro = [resp([{ type: 'tool_use', id: 't1', name: 'enviar_wifi', input: {} }], 'tool_use'), resp([{ type: 'text', text: 'Mandei o formulário de cadastro.' }])];
+    await atender(l.id);
+    expect(JSON.stringify(claudeCalls)).not.toContain('segredo123');
+    expect(claudeCalls[1].messages.at(-1).content[0].content).toContain('NÃO foi enviada');
+    const out = await saidas('5562933330002');
+    expect(JSON.stringify(out)).not.toContain('segredo123');
+    expect(out.some((m) => m.texto.includes('[formulário: Fazer cadastro]'))).toBe(true);
+  });
+
+  it('assistente mostra o menu do Typebot e para de escrever', async () => {
+    const l = await leadDe('5562933330002');
+    claudeCalls.length = 0;
+    tbCalls.length = 0;
+    tbResposta = menu;
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto) VALUES ($1, 'entrada', 'text', 'oi')", [l.id]);
+    roteiro = [resp([{ type: 'text', text: 'Olá!' }, { type: 'tool_use', id: 't1', name: 'mostrar_menu', input: {} }], 'tool_use')];
+    await atender(l.id);
+    expect(claudeCalls).toHaveLength(1);
+    expect(tbCalls[0].url).toContain('/startChat');
+    const out = await saidas('5562933330002');
+    expect(out.at(-1)!.texto).toContain('[opções: Abrir Chamado | Comunicação e Suporte]');
+  });
+
+  it('transferir não usa funil de vendas e a IA para de responder', async () => {
+    const l = await leadDe('5562933330002');
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto) VALUES ($1, 'entrada', 'text', 'o vizinho está fazendo barulho')", [l.id]);
+    roteiro = [resp([{ type: 'tool_use', id: 't1', name: 'transferir_para_equipe', input: { motivo: 'Reclamação de barulho' } }], 'tool_use'), resp([{ type: 'text', text: 'Já chamei a equipe.' }])];
+    await atender(l.id);
+    const depois = await leadDe('5562933330002');
+    expect(depois).toMatchObject({ repasse_pausado: true, projeto_id: null });
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
+  });
+
+  it('"Falar com…" do Typebot vira transferência na mesma conversa (sem cartão de contato) e links do Typebot chegam', () => {
+    expect(lerCartaoTypebot('{"type":"contact","name":"SubSindico","phone":""}')).toEqual({ nome: 'SubSindico' });
+    expect(lerCartaoTypebot('Olá {nome}')).toBeNull();
+    expect(nomeSetor('SubSindico')).toBe('Subsíndico');
+    expect(nomeSetor('PortariaRemota')).toBe('Portaria remota');
+    expect(nomeSetor('Caio')).toBe('Caio');
+  });
+
+  it('Typebot: cartão de contato transfere para a equipe; redirecionamento manda o link', async () => {
+    tbResposta = { sessionId: 's9', messages: [], input: { type: 'choice input', items: [{ content: 'Falar c/ Sindico' }, { content: 'Voltar ao Menu' }] } };
+    await receberTb('5562933330003', botao('Comunicação e Suporte'));
+    await vi.waitFor(async () => expect((await saidas('5562933330003')).at(-1)!.texto).toContain('Falar c/ Sindico'));
+    tbResposta = { messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Sindico","phone":"556200000000"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330003', botao('Falar c/ Sindico'));
+    await vi.waitFor(async () => expect((await leadDe('5562933330003')).repasse_pausado).toBe(true));
+    const out = await saidas('5562933330003');
+    expect(out.at(-1)!.texto).toContain('Já chamei a equipe (Síndico)');
+    expect(JSON.stringify(out)).not.toContain('"type":"contact"');
+    expect(await one("SELECT texto FROM atividades WHERE tipo = 'transferencia' ORDER BY id DESC LIMIT 1")).toEqual({ texto: 'Pediu pelo menu para falar com: Síndico' });
+
+    tbResposta = { sessionId: 's10', messages: [], clientSideActions: [{ type: 'redirect', redirect: { url: ' https://drive.google.com/uc?id=abc ' } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330004', botao('PDF REGULAMENTO'));
+    await vi.waitFor(async () => expect((await saidas('5562933330004')).at(-1)!.texto).toContain('https://drive.google.com/uc?id=abc\n[opções: Voltar]'));
+  });
+});

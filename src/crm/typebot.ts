@@ -3,6 +3,8 @@ import { one, query } from '../db.js';
 import * as wa from '../whatsapp/client.js';
 import { logActivity, moveLead, recordOutgoing, type Lead } from './leads.js';
 import { projetoDaOpcao } from './fluxo.js';
+import { condominio } from '../perfil.js';
+import { lerCartaoTypebot, transferirPorMenu } from './assistente.js';
 
 /**
  * Liga o Typebot ao WhatsApp sem intermediário: cada mensagem recebida vai para a API de chat do Typebot
@@ -10,6 +12,9 @@ import { projetoDaOpcao } from './fluxo.js';
  */
 
 export const typebotEnabled = () => Boolean(config.TYPEBOT_PUBLIC_ID);
+
+/** fetch usado quando quem chama não passa um (o assistente abre o menu por aqui; os testes trocam). */
+export const typebotPadrao: { fetch: typeof fetch } = { fetch: (...a) => fetch(...a) };
 
 // Sessões do Typebot expiram; depois disso começamos o fluxo de novo.
 const SESSION_TTL_MS = 12 * 3600 * 1000;
@@ -44,6 +49,8 @@ interface ChatResponse {
   sessionId?: string;
   messages?: { type: string; content?: any }[];
   input?: { type: string; items?: { content?: string }[]; options?: any };
+  /** Blocos de redirecionamento (links de PDF, app, grupo) vêm como ação do navegador, não como mensagem. */
+  clientSideActions?: { type: string; redirect?: { url?: string } }[];
 }
 
 async function api(path: string, body: unknown, fetchImpl: typeof fetch): Promise<ChatResponse> {
@@ -72,8 +79,11 @@ async function say(lead: Lead, texto: string, send: () => Promise<wa.SendResult>
   }
 }
 
-/** Envia ao WhatsApp o que o Typebot respondeu. Devolve as opções do menu, se houver. */
-async function deliver(lead: Lead, resp: ChatResponse): Promise<string[]> {
+/**
+ * Envia ao WhatsApp o que o Typebot respondeu. Devolve as opções do menu, se houver.
+ * No condomínio, o cartão de contato do Typebot ("Falar com…") não é enviado: a conversa passa para a equipe.
+ */
+async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string[]; cartao?: string }> {
   const textos: string[] = [];
   const flush = async () => {
     // Junta balões seguidos numa mensagem só, exceto o último, que vira o corpo do menu.
@@ -82,16 +92,27 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<string[]> {
     await say(lead, t, () => wa.sendText(lead.wa_id, t));
   };
 
+  let cartao: string | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
       const t = m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText);
-      if (t) textos.push(t);
+      const c = condominio && t ? lerCartaoTypebot(t) : null;
+      if (c) cartao = c.nome;
+      else if (t) textos.push(t);
     } else if (m.type === 'image' && m.content?.url) {
       await flush();
       await say(lead, `[imagem] ${m.content.url}`, () => wa.sendImageUrl(lead.wa_id, m.content.url), 'image');
     } else if ((m.type === 'video' || m.type === 'audio' || m.type === 'embed') && m.content?.url) {
       textos.push(m.content.url);
     }
+  }
+  for (const a of resp.clientSideActions ?? []) {
+    const url = a.type === 'redirect' ? a.redirect?.url?.replace(/[\s\u00a0]+/g, '') : undefined;
+    if (url) textos.push(url);
+  }
+  if (cartao !== undefined) {
+    await flush();
+    return { opcoes: [], cartao };
   }
 
   const opcoes = resp.input?.type === 'choice input' ? (resp.input.items ?? []).map((i) => String(i.content ?? '')).filter(Boolean) : [];
@@ -110,7 +131,7 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<string[]> {
   } else {
     await flush();
   }
-  return opcoes;
+  return { opcoes };
 }
 
 /** Casa a resposta do cliente com a opção completa (botões cortam o título; também aceita o número). */
@@ -126,7 +147,7 @@ export function matchOption(texto: string, opcoes: string[]): string {
 // Uma fila por lead: mensagens do mesmo cliente são tratadas em ordem.
 const filas = new Map<number, Promise<void>>();
 
-export function handleWithTypebot(lead: Lead, texto: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+export function handleWithTypebot(lead: Lead, texto: string, fetchImpl: typeof fetch = typebotPadrao.fetch): Promise<void> {
   const anterior = filas.get(lead.id) ?? Promise.resolve();
   const atual = anterior.then(() => run(lead, texto, fetchImpl)).catch((err) => console.error('[typebot]', err));
   filas.set(lead.id, atual);
@@ -167,7 +188,8 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
     );
   }
 
-  const opcoes = await deliver(lead, resp);
+  const { opcoes, cartao } = await deliver(lead, resp);
+  if (cartao !== undefined) return transferirPorMenu(lead, cartao);
   if (resp.input && resp.sessionId) {
     await query(
       `INSERT INTO bot_sessoes (lead_id, session_id, opcoes, atualizado_em) VALUES ($1, $2, $3, now())

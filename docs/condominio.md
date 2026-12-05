@@ -84,8 +84,25 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
    - A lista do Make (~120 números) **não vai para o Git**: é colada nessa tela na instância, depois do deploy (etapa 7).
    - Para mandar aviso, precisa de pelo menos uma mensagem aprovada na Meta para avisos (ex.: `aviso_geral`, Utilidade,
      "Aviso do condomínio: {{1}}"), criada em Avisos → Mensagens aprovadas. Aviso só para quem não pediu SAIR.
-6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
-   manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
+6. **Assistente** ✅ (regras em `src/crm/assistente.ts`, IA em `src/crm/agente.ts`, tela em `src/painel/bot.ts`):
+   - **Quem responde**: toque em botão do menu (e "menu" escrito) vai para o Typebot; texto livre vai para o assistente de IA,
+     se ligado; conversa com dono fica só com a equipe. Antes, com a IA ligada, até os botões iam para a IA.
+   - **O que o assistente sabe**: card na tela Assistente (só admin edita). Começa com um texto montado do comunicado de reformas,
+     do menu do bot e do book (`CONHECIMENTO_PADRAO`), sem telefones, sem senha e sem o link do FastBuilt (bug 5 do bot atual,
+     falta o síndico confirmar). "Voltar ao texto inicial" desfaz as edições. Falta acrescentar o regulamento interno e o resumo
+     dos manuais do FastBuilt quando chegarem.
+   - **Ferramentas da IA no condomínio**: `mostrar_menu` (o Typebot manda o menu; usado em "oi" e "menu"), `enviar_formulario`
+     (chamado, vaga ou cadastro), `enviar_wifi` e `transferir_para_equipe` (sem funil de vendas). A ficha que a IA lê traz
+     apartamento, situação do cadastro e os últimos chamados. "Organizar as conversas" (funil) não roda no condomínio.
+   - **Wi-Fi**: rede e senha ficam na tela Assistente (banco da instância, nunca no Git). A senha vai só para morador com
+     apartamento confirmado (`moradorConfirmado()`); sem cadastro, recebe o formulário de cadastro; cadastro a confirmar, recebe
+     um aviso. O botão "Wi-Fi do Condomínio" do menu é respondido pela Central (o Typebot nem é chamado), com o botão
+     "Voltar ao menu". A IA nunca vê a senha e a conversa grava só "senha enviada".
+   - **"Falar com…"**: o cartão de contato que o Typebot manda (`{"type":"contact",...}`) não vai para o morador: a conversa
+     passa para a equipe ("Já chamei a equipe (Síndico)…"), com aviso e push para os administradores. Os nomes errados do
+     Typebot (bugs 1 a 3) continuam: o morador vê o setor do cartão que o Typebot mandou.
+   - **Links do Typebot**: blocos de redirecionamento (PDF do regulamento, apps, grupos, portal) chegam como link no WhatsApp.
+   - Formulário automático da Central (ex.: cadastro) logo depois da mensagem do morador não impede a IA de responder.
 7. **Virada**: instância `maxburiti` na VPS, webhook da Meta apontado para ela, cenário do Make
    **pausado (não apagado)** por 2–4 semanas como plano de volta.
 
