@@ -1,0 +1,3271 @@
+{
+ "version": "6.1",
+ "id": "dyk6monprdpsig5ggwtmiyb1",
+ "name": "Residencial Max buriti",
+ "events": [
+  {
+   "id": "azttd2vtm9nayge5241o3p1m",
+   "outgoingEdgeId": "ofl0tae3wbcfza1bo6l3cbig",
+   "graphCoordinates": {
+    "x": -718.83,
+    "y": 645.36
+   },
+   "type": "start"
+  }
+ ],
+ "groups": [
+  {
+   "id": "k62p3jcx2zp9c4pa8riim83x",
+   "title": "Grupos do Condomínio",
+   "graphCoordinates": {
+    "x": 300.16,
+    "y": -2216.84
+   },
+   "blocks": [
+    {
+     "id": "vup38352yhtodxim3c5ls0ox",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "sb00in113oyfdkbxecc3lty3",
+       "outgoingEdgeId": "jgn2hdvqgsmfjjy6jad9yq3m",
+       "content": "GP Aberto | Morador"
+      },
+      {
+       "id": "jr0bg1kdyu6g8o3kmkp0qefr",
+       "outgoingEdgeId": "dm7klffyqsijihn8eo0zp50y",
+       "content": "GP Oficial | Avisos"
+      },
+      {
+       "id": "xcwh60rucv5v0t8wlp62uatm",
+       "outgoingEdgeId": "i2xe46p353zy3q397mcl3tp0",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cv9muuezz8t7kyzsgbmjgi8m",
+   "title": "Wi-Fi do Condomínio",
+   "graphCoordinates": {
+    "x": 298.78,
+    "y": 5495.71
+   },
+   "blocks": [
+    {
+     "id": "gaxpgyx3nvtcr7z5uyrfzz05",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "em4Z9JtR0l",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*Wi-Fi do Condominio*"
+         }
+        ]
+       },
+       {
+        "id": "R4d7RykrGB",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "ihy9apweJ2",
+        "type": "p",
+        "children": [
+         {
+          "text": "Rede: MAX BURITI"
+         }
+        ]
+       },
+       {
+        "id": "d2x1WO0KAb",
+        "type": "p",
+        "children": [
+         {
+          "text": "Senha: SENHA_DO_WIFI"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "hf1llk2pruj9pniqc6iwo9da",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "spq9uhe1i6vyezw1b23z08g4",
+       "outgoingEdgeId": "itnm0zz8edzoqnpdbjped0j8",
+       "content": "Voltar ao menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ftahdq2m7sp9jcidt9dxi63c",
+   "title": "Regras de Reformas e Obras",
+   "graphCoordinates": {
+    "x": 301.75,
+    "y": 985.5
+   },
+   "blocks": [
+    {
+     "id": "p8jdh9ep1hkyi2hye7z0mwnh",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "W-U9x7jJPY",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*Regulamento de Obras e Reformas*"
+         }
+        ]
+       },
+       {
+        "id": "eZckaN55hl",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "3pY7PfrCI8",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Horários Permitidos:*"
+         }
+        ]
+       },
+       {
+        "id": "nwbaWtsxFQ",
+        "type": "p",
+        "children": [
+         {
+          "text": "Segunda a Sexta: 08h às 18h."
+         }
+        ]
+       },
+       {
+        "id": "xfXXE-sNdX",
+        "type": "p",
+        "children": [
+         {
+          "text": "Sábados: das 08h às 12h"
+         }
+        ]
+       },
+       {
+        "id": "ojiisj5nuA",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "-IvlGwhnSR",
+        "type": "p",
+        "children": [
+         {
+          "text": "Abaixo o acesso ao PDF com todas as informações necessarias!"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tv5k587zaw3lpyy2tylza34u",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "e733z3dv4raaczpr8snplf5t",
+       "outgoingEdgeId": "att4na56u25fig173432elrd",
+       "content": "PDF REGULAMENTO"
+      },
+      {
+       "id": "hdu93be758d02gsggostvo25",
+       "outgoingEdgeId": "cwcwk33ccm0efxxjserw5wag",
+       "content": "Voltar ao menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n088pq6n405xcvn1ibw34pg3",
+   "title": "Taxas e Reserva de Espaço",
+   "graphCoordinates": {
+    "x": 300.03,
+    "y": 207.53
+   },
+   "blocks": [
+    {
+     "id": "yvj6iam6xcy19qe57qblj58p",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "-m3-4i5rbq",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*Financeiro e Reservas*"
+         }
+        ]
+       },
+       {
+        "id": "2C3vKWAhp7",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "PuJPHf2Ou2",
+        "type": "p",
+        "children": [
+         {
+          "text": "Passo a passo no App:"
+         }
+        ]
+       },
+       {
+        "id": "sWpJKA8yPL",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "UNZ1C-8tMG",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Acesso:* Baixe o app *Support* e faça o cadastro (ou login)."
+         }
+        ]
+       },
+       {
+        "id": "RQURAtJWJG",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "Y04J3TBCGG",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Áreas Comuns:* Vá em *Reserva de Espaços* para reservar ou cancelar."
+         }
+        ]
+       },
+       {
+        "id": "PtWhBuIO0F",
+        "type": "p",
+        "children": [
+         {
+          "text": "\r\n"
+         }
+        ]
+       },
+       {
+        "id": "eN5aca9zWO",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Boletos e Contas:* Acesse *Boletos* para pagar e *Documentos* para ver a prestação de contas."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "fqrkdzw8fcct75iwbw1anf1b",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "nbmndvt2ajiu2enuk3ipwpnz",
+       "outgoingEdgeId": "lesrzccjvmoj3bi1qotohei2",
+       "content": "Financeiro / Boletos"
+      },
+      {
+       "id": "rqfce1zzlekv0ln8bs081nzw",
+       "outgoingEdgeId": "gzghdzhkjpgttoi75ai174uh",
+       "content": "Reserva de Espaços"
+      },
+      {
+       "id": "lejkcsasthvgpjf6pk1o0h06",
+       "outgoingEdgeId": "z2b44nofxkm5x5hmfhb9t8mc",
+       "content": "Voltar ao menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hvnyvujy2w3lmvgzct5vm3rn",
+   "title": "Serviços / Concessionárias",
+   "graphCoordinates": {
+    "x": 302,
+    "y": -1730.38
+   },
+   "blocks": [
+    {
+     "id": "vaabeas1oeozw6oxty15682w",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "O66jj_qWL0",
+        "type": "p",
+        "children": [
+         {
+          "text": "Selecione o serviço desejado:"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "blliyjr6pzrhsi3g1y6zu7ti",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "axbcr20mzelo7n1alic7obnh",
+       "outgoingEdgeId": "ekorn7ilsfnphk16t1j5uutd",
+       "content": "Serviço de Água"
+      },
+      {
+       "id": "kmnc9dc7wdniud15fon4wozv",
+       "outgoingEdgeId": "p929i4gr8l8ueegqad366kx8",
+       "content": "Serviço de Energia"
+      },
+      {
+       "id": "pg3vxgklmpc0mqxqvn58rrvy",
+       "outgoingEdgeId": "s7i43y94epoh66ekofhhny5c",
+       "content": "Serviço de Gás"
+      },
+      {
+       "id": "xog0jeavslql6snumt85g4ol",
+       "outgoingEdgeId": "mgw2vpd8sw38w631jypthj4w",
+       "content": "Voltar ao menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ojauyd37odz9asug2c4j2ytr",
+   "title": "Portaria Remota Cadastro",
+   "graphCoordinates": {
+    "x": 303,
+    "y": 1561.61
+   },
+   "blocks": [
+    {
+     "id": "vjl1x144odaesy4whykhs1du",
+     "type": "image",
+     "content": {
+      "url": "https://s3.typebotstorage.com/public/workspaces/cms7k99a300000akv4c6q617x/typebots/dyk6monprdpsig5ggwtmiyb1/blocks/vjl1x144odaesy4whykhs1du?v=1785445451617"
+     }
+    },
+    {
+     "id": "ik1rq30u0hhc163cfmcuwjvm",
+     "type": "image",
+     "content": {
+      "url": "https://s3.typebotstorage.com/public/workspaces/cms7k99a300000akv4c6q617x/typebots/dyk6monprdpsig5ggwtmiyb1/blocks/ik1rq30u0hhc163cfmcuwjvm?v=1785445487754"
+     }
+    },
+    {
+     "id": "adqdvwfmaz4sfgasfyqd6dbx",
+     "type": "image",
+     "content": {
+      "url": "https://s3.typebotstorage.com/public/workspaces/cms7k99a300000akv4c6q617x/typebots/dyk6monprdpsig5ggwtmiyb1/blocks/adqdvwfmaz4sfgasfyqd6dbx?v=1785445494080"
+     }
+    },
+    {
+     "id": "yepdhkipq75fbg0u00zxcxyp",
+     "type": "image",
+     "content": {
+      "url": "https://s3.typebotstorage.com/public/workspaces/cms7k99a300000akv4c6q617x/typebots/dyk6monprdpsig5ggwtmiyb1/blocks/yepdhkipq75fbg0u00zxcxyp?v=1785445522982"
+     }
+    },
+    {
+     "id": "xt1splae95x12k3h9qje6lb5",
+     "type": "image",
+     "content": {
+      "url": "https://s3.typebotstorage.com/public/workspaces/cms7k99a300000akv4c6q617x/typebots/dyk6monprdpsig5ggwtmiyb1/blocks/xt1splae95x12k3h9qje6lb5?v=1785445545832"
+     }
+    },
+    {
+     "id": "bjg9x7u8hb3ki8svud1dglnr",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "otkoj5dm6rixmj13fmqkyr0c",
+       "outgoingEdgeId": "gcua6bqx8rwyjd5c32qzfrfd",
+       "content": "Baixar app (android)"
+      },
+      {
+       "id": "ykbtj8wcw6kofd2lib0jpi75",
+       "outgoingEdgeId": "fpsginjmd4bfissp3ruz4es8",
+       "content": "Baixar app (IOS)"
+      },
+      {
+       "id": "jtuzkg8hk4syc8be76w7p9hb",
+       "outgoingEdgeId": "wh3a10586vfxxjk1fp1shsvp",
+       "content": "falar c/ Port. Remot"
+      },
+      {
+       "id": "t8k8e0l6h5xdk0itcpw08ix2",
+       "outgoingEdgeId": "i8sq878dda3iz5h84rtavb16",
+       "content": "Falar c/ Portaria"
+      },
+      {
+       "id": "kem2j00bt4gdx4yuribs5iqq",
+       "outgoingEdgeId": "e6n8ssf47j310poqix8vxdi3",
+       "content": "Voltar ao menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yzgyz6heo2y2mih14a0hhaa5",
+   "title": "Grupo Aberto (Moradores)",
+   "graphCoordinates": {
+    "x": 1271.21,
+    "y": -2287.39
+   },
+   "blocks": [
+    {
+     "id": "wb9o58qph5m5yth89qsdi5uf",
+     "type": "Redirect",
+     "options": {
+      "url": " https://chat.whatsapp.com/LINK_DO_GRUPO",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "downfp1k5tqc2gdk9kcpl2lk",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "hwccphweo8bncjqhwbyh8r9q",
+       "outgoingEdgeId": "z0yxqvk8oyvd72auxb9o72i9",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "keraunuzi43exyy8zkpxa6nz",
+   "title": "Grupo Oficial de Avisos",
+   "graphCoordinates": {
+    "x": 1274.26,
+    "y": -1985.75
+   },
+   "blocks": [
+    {
+     "id": "cpv6f2ndoh1v4rrunnw3locw",
+     "type": "Redirect",
+     "options": {
+      "url": "https://chat.whatsapp.com/LINK_DO_GRUPO",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "v5a1nj4wus7uwgdosafja5yj",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "z3vtxud4qs8xcizopznaqedd",
+       "outgoingEdgeId": "it6fh5dzbmj9n0q36drqpc49",
+       "content": "Voltar "
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nxlel26g98e5ajnexixfq70c",
+   "title": "Serviço de Gás",
+   "graphCoordinates": {
+    "x": 1755.71,
+    "y": -1733.21
+   },
+   "blocks": [
+    {
+     "id": "ctuffmdty8eifiqa6baa36fv",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "ZoyqRF4OzT",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Segue listas de Fornecedores de Gás:*"
+         }
+        ]
+       },
+       {
+        "id": "Rp2wjJ07NK",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "g9V3QkI3Dy",
+        "type": "p",
+        "children": [
+         {
+          "text": "Após a instalação do medidor, realizar o passo a passo detalhado (PDF) para realizar o cadastros de suas unidades."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "dmt8niuej4pc3aog44lbh8kd",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "m17c9sqnnbu5rdmqsuc9zdpl",
+       "outgoingEdgeId": "lo8ceyru1n59nix1136nuq2e",
+       "content": "INOVAR GÁS - RONI"
+      },
+      {
+       "id": "xtkbmeagm2p7dcoi3e5mg7p6",
+       "outgoingEdgeId": "zohdf1vkwcg38wf9kyc4nqkt",
+       "content": "PASSO A PASSO (PDF)"
+      },
+      {
+       "id": "s2vio4636jac6dp4ctled42y",
+       "outgoingEdgeId": "j9bwp1m3i4yyi3l3lby53j1r",
+       "content": "PRO GÁS - CAIO"
+      },
+      {
+       "id": "hj2fsa7tfybq58qasqqlyx51",
+       "outgoingEdgeId": "uafnhl1l4ufq3ir075kzowgw",
+       "content": "WD INSTALAÇOES TECNICAS EM GAS GLP  - Wallison"
+      },
+      {
+       "id": "yrvohzb073oh1se4xfm98kzg",
+       "outgoingEdgeId": "kk2gfr1qp1jutfz5en9r6peq",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "k426aqshlndhh5xyz50requr",
+   "title": "Serviço de Agua",
+   "graphCoordinates": {
+    "x": 1322.9,
+    "y": -1602.32
+   },
+   "blocks": [
+    {
+     "id": "ebj7ybknh5fwc260els8fwyw",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "gQeFt02nUZ",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*O sistema de Água será individualizado:*"
+         }
+        ]
+       },
+       {
+        "id": "Wwqco3f8Tw",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "oBoOo_RYMQ",
+        "type": "p",
+        "children": [
+         {
+          "text": "Cada morador pagará exatamente e apenas pelo que consome. Isso elimina a divisão injusta da conta e estimula o consumo consciente."
+         }
+        ]
+       },
+       {
+        "id": "lysHFtqJ7U",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "GfvhI-T0LV",
+        "type": "p",
+        "children": [
+         {
+          "text": "Além de reduzir o desperdício em até 30%, o sistema facilita a identificação rápida de vazamentos internos e valoriza o patrimônio de todos."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "dhoazxu7xdqs7r5k7qj8rag4",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "haf2g93ngy61igjdxc74kguz",
+       "outgoingEdgeId": "p4z6t6237ck7wjs8o71h7rs3",
+       "content": "Voltar "
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ekv4awx6vv1vg96hn2aepxyn",
+   "title": "Financeiro / Boletos",
+   "graphCoordinates": {
+    "x": 782.45,
+    "y": 67.51
+   },
+   "blocks": [
+    {
+     "id": "wm0szatwed2jiczi0lg2ytrx",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "jp8zKb-OJY",
+        "type": "p",
+        "children": [
+         {
+          "text": "Entre em contato com a administração pelo botão abaixo!"
+         }
+        ]
+       },
+       {
+        "id": "OYLrqeE12k",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "o77Uv3jP_x",
+        "type": "p",
+        "children": [
+         {
+          "text": "Para *Débitos abertos* a mais de *45 dias*, entrar em contato com a *Nayane*:"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "qee41yk0w5k2f66uemobmbbr",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "iquhgiqunfxegfv4xekmhkjv",
+       "outgoingEdgeId": "eg1l611e5j3oc83z0zopc5kq",
+       "content": "Falar com Financeiro"
+      },
+      {
+       "id": "jqfsnd3qv1dujxchh1z2vxlp",
+       "outgoingEdgeId": "mbmz3ch3ksnfw9a6yx5syz0i",
+       "content": "Falar com Nayane"
+      },
+      {
+       "id": "lzshajim3vojy26cqmgtk5r9",
+       "outgoingEdgeId": "ul9b0u90d2b4ikrw1ni2ck0b",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kdqsbg3ttgulb08nmhvl752q",
+   "title": "Reserva de Espaços",
+   "graphCoordinates": {
+    "x": 779.13,
+    "y": 586.69
+   },
+   "blocks": [
+    {
+     "id": "stqqh83yyitcujym4wggzfjt",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "SvZNIacB6L",
+        "type": "p",
+        "children": [
+         {
+          "text": "As reservas (Salão e  Churrasqueira) são feitas exclusivamente pelo nosso app oficial:"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tdltj9a7rwd1etpmqcd8m7jz",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "zyzu9roi5zavt1wvyftsv4u0",
+       "outgoingEdgeId": "vyansse8rtmk6kq3fts5e4pa",
+       "content": "Apple Store (IOS)"
+      },
+      {
+       "id": "sptyzh9fi78k4f0v9a3udymz",
+       "outgoingEdgeId": "sxlb18flvbgurwl8bq2hlrqj",
+       "content": "Contatar responsável"
+      },
+      {
+       "id": "s3g45xj6ekrbw5ckoge3iurv",
+       "outgoingEdgeId": "q33es9vpk5cnjgnivl67sm9x",
+       "content": "Play Store (Android)"
+      },
+      {
+       "id": "lojwcjkzqy4myixqb0tbzixi",
+       "outgoingEdgeId": "r4sr3opom594lh1p6ectnip1",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s41m9dlmv0sm5rmh35ykhx48",
+   "title": "Falar com Financeiro",
+   "graphCoordinates": {
+    "x": 1270.02,
+    "y": 105.84
+   },
+   "blocks": [
+    {
+     "id": "tcwf39hhlq2un8y505nemwt6",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "29iCmPt1ob",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Financeiro\",\"phone\":\"556200000000\"}"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "p08jqhanswgddysgl3pbfhpu",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "ze7aleaas1odrubshiqbmyzo",
+       "outgoingEdgeId": "jynmdj3ssg93grzl3cqmbg6u",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p0lc104et7gd2f3p0e7y2j0z",
+   "title": "Apple Store (IOS)",
+   "graphCoordinates": {
+    "x": 1260.88,
+    "y": 581.69
+   },
+   "blocks": [
+    {
+     "id": "ipk8tdntzsmvld9if0zjre3o",
+     "type": "Redirect",
+     "options": {
+      "url": "https://apps.apple.com/br/app/suport/id1412136128",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "a37dquxjjs8qds52e5q7c2w3",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "el1wqf6zxs02b2vsi5185r6v",
+       "outgoingEdgeId": "hmj5pysnevnaubuqmrddnpxn",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mzus1bgr70an4s7av7cendry",
+   "title": "Play Store (Android)",
+   "graphCoordinates": {
+    "x": 1260.63,
+    "y": 811.44
+   },
+   "blocks": [
+    {
+     "id": "owuje2t56f2gu2sel5ur6a3d",
+     "type": "Redirect",
+     "options": {
+      "url": "https://play.google.com/store/apps/details?id=br.com.comunidadesmobile_suport&pcampaignid=web_share",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "qsimdor69bdewoozowrougzs",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "ryw0xxztyd4qw2drml5df2fq",
+       "outgoingEdgeId": "mqadcqprv0s78ph70p46din0",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blfeiajj3gsdc8o5itpy9t0a",
+   "title": "PDF REGULAMENTO",
+   "graphCoordinates": {
+    "x": 788.71,
+    "y": 1227.2
+   },
+   "blocks": [
+    {
+     "id": "z5mxmimvm8dvcpg6lwhggozl",
+     "type": "Redirect",
+     "options": {
+      "url": "https://drive.google.com/uc?export=download&id=1x6lv7qJLHgy58xC0AVJew8T9gALUIHfR",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "qt1hkg18ve7ae2hk72hym12a",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "t18tpp4la6kykxhz1x3vlo22",
+       "outgoingEdgeId": "trd1xq87zt8g5hd1kto70wex",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "eocb5pymq7bx2rnqfim7x5s1",
+   "title": "Falar com Administração",
+   "graphCoordinates": {
+    "x": 298.46,
+    "y": 5825.36
+   },
+   "blocks": [
+    {
+     "id": "qbh6jh823138s0zia392b26n",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "so77Io5UVs",
+        "type": "p",
+        "children": [
+         {
+          "text": "Para falar diretamente com um Administrador, basta escolher abaixo:"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "u999az8c6vm75pww2q8pdi8l",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "xpa8kw1xv2t6506v569nbpy8",
+       "outgoingEdgeId": "sz7oejvufduyshit94lrfumh",
+       "content": "Falar c/ Sindico"
+      },
+      {
+       "id": "hxtlrvfs1qub5fhys9x9m6p3",
+       "content": "Falar c/ Sub Sindico"
+      },
+      {
+       "id": "hb3885kfkij7uxy9vzfal00u",
+       "outgoingEdgeId": "ko2wc1nnfe5m61buoneckack",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "qzkmuc6mb9p76qxrenn4i438",
+   "title": "Falar com Portaria",
+   "graphCoordinates": {
+    "x": 786.24,
+    "y": 1562.94
+   },
+   "blocks": [
+    {
+     "id": "gyj6jzbh7m6n8m1ezeg6lsns",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "a4uf_mrFOV",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Portaria\",\"phone\":\"556200000000\"} "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "cfi4ll2ozgedfhc99xsrjfi6",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "fixhz6fmpgszj2st3e62szun",
+       "outgoingEdgeId": "t8x72wo7cog8wu5og6zjqc8a",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n9blpprz0esbo1cd08d5dy4d",
+   "title": "Portaria remota",
+   "graphCoordinates": {
+    "x": 785.15,
+    "y": 1890.69
+   },
+   "blocks": [
+    {
+     "id": "hnfltxhxa03b04a1b8myxnsr",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "pgzTTqx0fH",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"PortariaRemota\",\"phone\":\"556200000000\"} "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "h5qx6yvwo6xd6kpt3rav38b8",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "ecpbxx8uu8lmg4qy969xgbez",
+       "outgoingEdgeId": "n3pqaztoebgonw1o2bj9a8ce",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "umkki7bz84cv9bggbiw6ty8r",
+   "title": "Baixar app (android)",
+   "graphCoordinates": {
+    "x": 785.59,
+    "y": 2147.73
+   },
+   "blocks": [
+    {
+     "id": "pp67fmd360wuwwhi3cmhazmz",
+     "type": "Redirect",
+     "options": {
+      "url": "https://play.google.com/store/apps/details?id=br.com.center.advisorportaria&pcampaignid=web_share",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "ihno9ysk6w3d6uhd4ygs6bgp",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "oh4rrjt4svbd9ztft3xcc1fv",
+       "outgoingEdgeId": "t1m4oweee3meslvubis6k1fn",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mx4fq9akiv35ad60s8de5vv4",
+   "title": "Baixar app (IOS)",
+   "graphCoordinates": {
+    "x": 786.25,
+    "y": 2428.77
+   },
+   "blocks": [
+    {
+     "id": "tv5cbjvh6dp65i5353nmsv2u",
+     "type": "Redirect",
+     "options": {
+      "url": "https://apps.apple.com/br/app/advisor-portaria-mobile/id1585572057",
+      "isNewTab": true
+     }
+    },
+    {
+     "id": "r31vxl0w7q6edxgc5xj5cag0",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "r6fa82evc480667sij4q70mz",
+       "outgoingEdgeId": "eqykchs8rz85avfpovmwm0pf",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ff218vej0oif04j5c5bbfq8x",
+   "title": "Falar com Sindico",
+   "graphCoordinates": {
+    "x": 789.99,
+    "y": 5826.05
+   },
+   "blocks": [
+    {
+     "id": "yxf5dc6ybpecrukyh0nb4wdi",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "hLgpBD1Vtq",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Sindico\",\"phone\":\"556200000000\"} "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tvl7vhwexmmqln1rj3fmj3qt",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "zm5wzrg3bhdbdd2yz7sstuu4",
+       "outgoingEdgeId": "hgitmox6fhx974egjv6zbd2u",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lz3u0nbrgzcxn0fa5w8sh6lc",
+   "title": "Falar com Sub Sindico",
+   "graphCoordinates": {
+    "x": 792.49,
+    "y": 6077.3
+   },
+   "blocks": [
+    {
+     "id": "sjtuh7pp2hutdqvs2cy3lx8s",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "MEoYBrLpuR",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"SubSindico\",\"phone\":\"\"} "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "ibnl37xwieon8sc3g8yjf7x8",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "t9mi0gyv7agmk8ppa0b4hnsl",
+       "outgoingEdgeId": "zmr7inmbo4a23zqp96tlgrds",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dk9g0csyhnod1q05klk3f8zl",
+   "title": "Serviço de Energia",
+   "graphCoordinates": {
+    "x": 1328.55,
+    "y": -937.04
+   },
+   "blocks": [
+    {
+     "id": "xhzuvcxbnqpz9x8loz9q58hg",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "cxXxc97W8u",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*Solicitação de Ligação de Energia (Equatorial)*"
+         }
+        ]
+       },
+       {
+        "id": "KaBFT8afzu",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "V6kAn0JY1T",
+        "type": "p",
+        "children": [
+         {
+          "text": "Para solicitar a nova ligação de energia com a Equatorial, o processo é simples e segue os seguintes critérios:"
+         }
+        ]
+       },
+       {
+        "id": "KR3LCGgt_N",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "-YnKXajO-k",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*"
+         },
+         {
+          "text": "Documentação necessária:*"
+         }
+        ]
+       },
+       {
+        "id": "fQB0desSRZ",
+        "type": "p",
+        "children": [
+         {
+          "text": "Documento de identificação pessoal e o contrato de compra e venda ou de locação do imóvel."
+         }
+        ]
+       },
+       {
+        "id": "VcPUiuvaqX",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "IUnbQtHT9N",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*"
+         },
+         {
+          "text": "Padrão de instalação:*"
+         }
+        ]
+       },
+       {
+        "id": "q7t9AbuqZC",
+        "type": "p",
+        "children": [
+         {
+          "text": "A rede instalada deve ser do tipo bifásica."
+         }
+        ]
+       },
+       {
+        "id": "FRu1_KcJPR",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "hg5saXAmDt",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "*"
+         },
+         {
+          "text": "Prazo de atendimento:*"
+         }
+        ]
+       },
+       {
+        "id": "3iJ2YyGBXT",
+        "type": "p",
+        "children": [
+         {
+          "text": "A distribuidora tem o prazo de até *5 dias úteis"
+         },
+         {
+          "bold": true,
+          "text": "*"
+         },
+         {
+          "text": " para concluir a ligação após a aprovação do pedido."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "q2vvgu3gl2qwyez093vt3b4u",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "wk9c8osj079lhdkfubl8yw2o",
+       "outgoingEdgeId": "mg6jcx3eezzoprreddqpwtg1",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mtxudyf1eeoid25ynjsfhvnq",
+   "title": "PRO GÁS - CAIO",
+   "graphCoordinates": {
+    "x": 2211.64,
+    "y": -1841.24
+   },
+   "blocks": [
+    {
+     "id": "qfteb6fnt1edtpr3n538crx9",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "RWLitlwzG6",
+        "type": "p",
+        "children": [
+         {
+          "text": "100 unidades;"
+         }
+        ]
+       },
+       {
+        "id": "Bjt1m7wdto",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "jbhI2ohe-T",
+        "type": "p",
+        "children": [
+         {
+          "text": "600$ cada"
+         }
+        ]
+       },
+       {
+        "id": "9X8XtaipsR",
+        "type": "p",
+        "children": [
+         {
+          "text": "parcela em 6x;"
+         }
+        ]
+       },
+       {
+        "id": "k22cfAObBE",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "KCXjPPYK59",
+        "type": "p",
+        "children": [
+         {
+          "text": "\rIrá verificar com o diretor da empresa se pode fazer no boleto sem juros e se na compra de 150 unidades consegue fazer 500$ dividido em 5x."
+         }
+        ]
+       },
+       {
+        "id": "ZR3JjOlhTd",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "pp39lcmsgvdiyfvuxdy5sion",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "m3eswk7g80ghcrd95780rs8z",
+       "outgoingEdgeId": "iahmymuif5s1k9pjtijbt572",
+       "content": "Falar c/ Caio"
+      },
+      {
+       "id": "ern0ymaa2wxftkfry2nvuvak",
+       "outgoingEdgeId": "fn88xf0pbwqvdbg8vedi8uji",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a0mkusye9w2yn816nm02x01i",
+   "title": "INOVAR GÁS - RONI",
+   "graphCoordinates": {
+    "x": 2221.42,
+    "y": -1257.27
+   },
+   "blocks": [
+    {
+     "id": "gf6k94b6z592mzgzuegpnx7t",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "o1vhG-Qs90",
+        "type": "p",
+        "children": [
+         {
+          "text": "100 unidades;"
+         }
+        ]
+       },
+       {
+        "id": "63ysfcHwFS",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "_la4vIUtAE",
+        "type": "p",
+        "children": [
+         {
+          "text": "470$ cada ;"
+         }
+        ]
+       },
+       {
+        "id": "oAvLCrvgt9",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "VCc9U1mm_b",
+        "type": "p",
+        "children": [
+         {
+          "text": "50% entrada e 50% em 30 dias;"
+         }
+        ]
+       },
+       {
+        "id": "RifEhfcIyE",
+        "type": "p",
+        "children": [
+         {
+          "text": "\r\n"
+         }
+        ]
+       },
+       {
+        "id": "nKPHX6hwnh",
+        "type": "p",
+        "children": [
+         {
+          "text": "Cartão com juros / Boleto sem juros ;"
+         }
+        ]
+       },
+       {
+        "id": "aTtXc4Qled",
+        "type": "p",
+        "children": [
+         {
+          "text": "\r\n"
+         }
+        ]
+       },
+       {
+        "id": "clQhGDnw9A",
+        "type": "p",
+        "children": [
+         {
+          "text": "Obs: todos devem ser instalados no mesmo dia."
+         }
+        ]
+       },
+       {
+        "id": "ZR3JjOlhTd",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "heyds22yvvsscl3p50bpmzuh",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "lrbykg67ab89qwne116j5i9m",
+       "outgoingEdgeId": "l5o6ptnrw7nz9xbr7m1yysca",
+       "content": "Falar c/ Roni"
+      },
+      {
+       "id": "skoiv91rsohje3h1j9tn3hpu",
+       "outgoingEdgeId": "xd06w4uag5kgcy7rujym3ic4",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p50i2rget80onzt5mi0toay9",
+   "title": "WD INSTALAÇOES TECNICAS EM GAS GLP  - Wallison",
+   "graphCoordinates": {
+    "x": 2221.4,
+    "y": -651.95
+   },
+   "blocks": [
+    {
+     "id": "o60063js97lwzsa6cwurhy62",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "TZ5AbBulKG",
+        "type": "p",
+        "children": [
+         {
+          "text": "Kit 470,00 em 2x no cartão de crédito sem juros \r\nA vista 450,00"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "ulr9fpz157gk6rf712ioh0an",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "k6vupno7cd0ma38j8eslmfn5",
+       "outgoingEdgeId": "rqobg6qcujmn9mm6vivpa4l5",
+       "content": "Falar c/ Wallison"
+      },
+      {
+       "id": "bdmswkxmj5dle52kg10apbp1",
+       "outgoingEdgeId": "rjf3k1ug3iidhf1tlryhe3kf",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "noft5i10x3fuigpzdkxl4aos",
+   "title": "Falar com Responsavel",
+   "graphCoordinates": {
+    "x": 1260.4,
+    "y": 1038.67
+   },
+   "blocks": [
+    {
+     "id": "vjpsdhbzk46fpav01lr2s0g3",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "7ek1FBd9k_",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"SuportCondomínios\",\"phone\":\"556200000000\"} "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "y7uynkltyh6acy4vs264pnld",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "vczb7ln17is2efbdme2yap3u",
+       "outgoingEdgeId": "xss6h0i1vqvzp3d8ak9pzupn",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yqj458khutj0u87w9lmz3h45",
+   "title": "PASSO A PASSO (PDF)",
+   "graphCoordinates": {
+    "x": 2216.06,
+    "y": -2090.06
+   },
+   "blocks": [
+    {
+     "id": "xp878nwqgtk75z6ngntj3ghd",
+     "type": "Redirect",
+     "options": {
+      "url": " https://drive.google.com/uc?export=download&id=1uXefegJsGv9YNXal3gp1iofpTbFCD-KE "
+     }
+    },
+    {
+     "id": "yrbwki2mt5g6vv0eybrs54g7",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "rzm2p8hbebhvwbw94n2e19xu",
+       "outgoingEdgeId": "p0m8vvje3lmmakkj26r4zkph",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n2azb8vzdbq4vedp1bm6z1lf",
+   "title": "Falar c/ Caio",
+   "graphCoordinates": {
+    "x": 2627.5,
+    "y": -1664.07
+   },
+   "blocks": [
+    {
+     "id": "nn02mfmcoqe3obhb2ebvl8wf",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "VrcWRn--Sy",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Caio\",\"phone\":\"556200000000\"}"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "y4i4qmxh25g3kaxhngr3iaa3",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "f2u65tmkfmy8tq2cuqo3dr37",
+       "outgoingEdgeId": "w196hasbhclgwnuvs1vydau9",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vv0a2puidvudpshhw82xj0wk",
+   "title": "Falar c/ Roni",
+   "graphCoordinates": {
+    "x": 2644.89,
+    "y": -1111.11
+   },
+   "blocks": [
+    {
+     "id": "yl60hbp12nsba83hmb86gqlw",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "EifMqbF5OX",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Roni\",\"phone\":\"556200000000\"}"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "u68b5vfazie7aslwn9xwwwnf",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "w831u8ubbu1vsaibvzdbcoor",
+       "outgoingEdgeId": "y1jlukf2pbmh1drtfp847eqi",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yt5xn1fom9twxdshkswqq4yn",
+   "title": "Falar c/ Wallison",
+   "graphCoordinates": {
+    "x": 2646.02,
+    "y": -657.75
+   },
+   "blocks": [
+    {
+     "id": "b0f76cl06xpcg9v1f7xwa35h",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "29iCmPt1ob",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Walisson\",\"phone\":\"556200000000\"}"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "catxuiz8p62czyf8g9myom9a",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "t46rcibw0bf4drcki6p303lc",
+       "outgoingEdgeId": "vhn4qhtkvb18snzl72s4cgy5",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "f73uf1wxj6fwnwlchow5j08j",
+   "title": "Falar com Nayane",
+   "graphCoordinates": {
+    "x": 1268.39,
+    "y": 352.34
+   },
+   "blocks": [
+    {
+     "id": "twp35a2sj8lnerdd60eql6va",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "29iCmPt1ob",
+        "type": "p",
+        "children": [
+         {
+          "text": "{\"type\":\"contact\",\"name\":\"Nayane\",\"phone\":\"556200000000\"}"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "yns6fumbdcy9prhr9rv48wu1",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "pkkcsmhvd6d9za3nbx2ycjv7",
+       "outgoingEdgeId": "ea0si5jryiq9eapvhxav2lv0",
+       "content": "Voltar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "qdj2z00ov614hxakt94hfunn",
+   "title": "Projetos",
+   "graphCoordinates": {
+    "x": -228.34,
+    "y": 2503
+   },
+   "blocks": [
+    {
+     "id": "rb4pbbarwpnqqdsnatlbtypl",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "Gpgte_hzel",
+        "type": "p",
+        "children": [
+         {
+          "bold": true,
+          "text": "Portal do Cliente - Fastbuilt"
+         }
+        ]
+       },
+       {
+        "id": "g0GUQD_nui",
+        "type": "p",
+        "children": [
+         {
+          "text": "Clique no link abaixo para acessar a área do cliente: "
+         }
+        ]
+       },
+       {
+        "id": "Cib4c93HBw",
+        "type": "p",
+        "children": [
+         {
+          "text": ""
+         }
+        ]
+       },
+       {
+        "id": "L_xxffYfPU",
+        "type": "p",
+        "children": [
+         {
+          "text": "(Você será redirecionado para o ambiente externo)",
+          "italic": true
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "vfmw03ntxxafbkwsyjit1x7x",
+     "type": "Redirect",
+     "options": {
+      "url": " https://cliente.fastbuilt.com.br/0Z9XZ1RGB"
+     }
+    },
+    {
+     "id": "h9sn69yp6gr0ykvgl9l4mqco",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "gdw873k0vqcugggrhcxio4g5",
+       "outgoingEdgeId": "uxowfaupraovruhhwz3p4ayh",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "qhwl2uu8c5q4prp1touqngys",
+   "title": "Assistência Técnica",
+   "graphCoordinates": {
+    "x": -1264.33,
+    "y": 1930.33
+   },
+   "blocks": [
+    {
+     "id": "l9rq3eg9ah4vsxkb174ut154",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "5BrttVZdk0",
+        "type": "p",
+        "children": [
+         {
+          "text": "Para abrir um chamado de assistência técnica, anexe fotos ou vídeos e faça um relato detalhado da ocorrência. "
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "mdbbhvjhbsappmwgy98tc1nj",
+     "type": "Redirect",
+     "options": {
+      "url": "https://vegatrinus.cvcrm.com.br/cliente/"
+     }
+    },
+    {
+     "id": "gnd4xxa6i5otriwylktbcqlz",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "b73pqgr41orp0ofr07us2kae",
+       "outgoingEdgeId": "n6vqpy1rsua770agap0862ca",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "zlyart6zjt0utqqdutiv07kz",
+   "title": "Vaga da garagem",
+   "graphCoordinates": {
+    "x": -1382.42,
+    "y": 298.29
+   },
+   "blocks": [
+    {
+     "id": "o7y1ahwz23nkkit34owcqxua",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "mkUsmQ7QsW",
+        "type": "p",
+        "children": [
+         {
+          "text": "Toque em *Consultar vaga* na mensagem acima para ver a sua vaga."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "ro0vu7q2obe6nwuq8brkwk9y",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "f4mym4v7526c4ldf0ajmefl1",
+       "outgoingEdgeId": "giwawo9fmged0gc2wq7aysbq",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "f96mlb9gr1x9meolhnotfo11",
+   "title": "Menu Inicial",
+   "graphCoordinates": {
+    "x": -855.68,
+    "y": 785.57
+   },
+   "blocks": [
+    {
+     "id": "deiwxpexq4c4jqkzu802fbqa",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "yXeE5CSgg8",
+        "type": "p",
+        "children": [
+         {
+          "text": "Olá, Seja Bem Vindo ao *CONDOMINIO MAX BURITI*!"
+         }
+        ]
+       },
+       {
+        "id": "H2a57kM-UJ",
+        "type": "p",
+        "children": [
+         {
+          "text": "Para seguirmos com o seu atendimento, selecione uma das opções abaixo:"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "rniw3twxsk3b1zrfemeatkzh",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "gre3btvpvwlt8m3pht0iuw72",
+       "outgoingEdgeId": "nb1x2niupyj2z3kuum0eoesv",
+       "content": "Abrir Chamado"
+      },
+      {
+       "id": "qgu9mxu2mpcxmos7zpfc9t88",
+       "outgoingEdgeId": "fnw3syucby8g2kyb8all5rb9",
+       "content": "Comunicação e Suporte"
+      },
+      {
+       "id": "rhp1uhugacrxixembkn4jamt",
+       "outgoingEdgeId": "qxilaxm5h7as01eo5qs44qgo",
+       "content": "Gestão e Serviços"
+      },
+      {
+       "id": "kju3lpcziwvd1jod9qprvwd1",
+       "outgoingEdgeId": "ek03d25pyzkhsyyn01as2myc",
+       "content": "Acesso e Garagem"
+      },
+      {
+       "id": "usfzrq2a00z7crf9sz1jo78x",
+       "outgoingEdgeId": "ghl8cgc1pqymz6d3p814zp0b",
+       "content": "Institucional e Projetos"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "y0et55amw1mai2x04s70cb5s",
+   "title": "Comunicação e Suporte",
+   "graphCoordinates": {
+    "x": -745.24,
+    "y": 1441.6
+   },
+   "blocks": [
+    {
+     "id": "w6shzmpk5gs2y43208sceyd6",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "wIZpd9VTvR",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Comunicação e Suporte*"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tzfidbmw69a3u4ybr5wpuqe8",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "sqbhnljdad2zwa0wg606idio",
+       "outgoingEdgeId": "stz2u5pemo7gmyjscuby1b8w",
+       "content": "Falar com Administração"
+      },
+      {
+       "id": "bb02em83phh0zck5jtkg8nmy",
+       "outgoingEdgeId": "vycga4kiekb7qhtidx3dlkdb",
+       "content": "Falar com o Zelador"
+      },
+      {
+       "id": "vep5w4usmtdg2cxf6ok3dqju",
+       "outgoingEdgeId": "qff47cq28r2q6nkgognn323i",
+       "content": "Falar com o Jurídico"
+      },
+      {
+       "id": "z12ery8hn32lf9k6fpldcvaw",
+       "outgoingEdgeId": "j5ys8njp46v6046tnl1nq0qe",
+       "content": "Grupos do Condomínio"
+      },
+      {
+       "id": "akvqq680j535h8f15age00wa",
+       "outgoingEdgeId": "em4njar9ai39yp493foyt9kj",
+       "content": "Wi-Fi do Condomínio"
+      },
+      {
+       "id": "s5yjs5rhbq8veaiugoolwrl5",
+       "outgoingEdgeId": "z93rr50bbm286go3az5dpqt4",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "un5s0qpsxcofxbltf2ppvxxi",
+   "title": "Gestão e Serviços",
+   "graphCoordinates": {
+    "x": -739.54,
+    "y": 1984.09
+   },
+   "blocks": [
+    {
+     "id": "g9i3icj58ren0qzejd3sleez",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "rkoFu0z470",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Gestão e Serviços*"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "kooex26yqjg6lz1ybjin64c3",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "ar4eg764dkf3ok3fbot1ehwl",
+       "outgoingEdgeId": "zuhy3nwe6f1hqgotuwpjttdu",
+       "content": "Assistência Técnica"
+      },
+      {
+       "id": "xz44hllfneac6fr2rowq7px3",
+       "outgoingEdgeId": "ev3ly3y6sd9r1vu8yit7mpbo",
+       "content": "Concessionárias"
+      },
+      {
+       "id": "fou11v5blmvj6psm5o1g38j9",
+       "outgoingEdgeId": "nlwvix29906qv1vp8o2w1vei",
+       "content": "Regras de Reformas/Obras"
+      },
+      {
+       "id": "ewg8qnbnpyt95gu28fz0nul3",
+       "outgoingEdgeId": "y59scfh2vrdnyt2gwzodmgsp",
+       "content": "Taxas e Reserva Espaço"
+      },
+      {
+       "id": "xwhmmd03vw0jpid4uqb4rhmz",
+       "outgoingEdgeId": "s0axfjuqgnngpy0wa7mzz2d7",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dvmgs3uwxwxtm2tq4ahpyyvm",
+   "title": "Acesso e Garagem",
+   "graphCoordinates": {
+    "x": -736.63,
+    "y": 2462.64
+   },
+   "blocks": [
+    {
+     "id": "q8p7hdlbohb9vk9kadddg8vn",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "6l152_k6Jk",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Acesso e Garagem*"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "bi4g3mdsfvwm6b23msofqr2v",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "h9hwobeprv8ofrki4hjcbv2j",
+       "outgoingEdgeId": "eyv68u1e3ur5xsvrioax9vhr",
+       "content": "Portaria Remota"
+      },
+      {
+       "id": "k4qiy2d3i95nlygfwars7hnl",
+       "outgoingEdgeId": "xbu0hsq72scjd2hqpkez8ub8",
+       "content": "Vaga de Garagem"
+      },
+      {
+       "id": "crip5ves2mwh7vwm0zu5dvg4",
+       "outgoingEdgeId": "f73aqgl9pwkrkknm2ac4lkjg",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ipgrimv3io8fw4uk0kqrrhlb",
+   "title": "Institucional e Projetos",
+   "graphCoordinates": {
+    "x": -727.57,
+    "y": 2825.31
+   },
+   "blocks": [
+    {
+     "id": "l6whln94i7y213sngdcr4fq3",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "qe4XOogA2X",
+        "type": "p",
+        "children": [
+         {
+          "text": "*Institucional e Projetos*"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "eo988uh29abqx642exbfz7km",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "wy4ohh9fu8193zuofb7nm17y",
+       "outgoingEdgeId": "lrixb3ylzkxxgfpgswaqt0yn",
+       "content": "Projetos"
+      },
+      {
+       "id": "bblawstethqzqlp65l3cfvmk",
+       "outgoingEdgeId": "f7zgchimvs3lohzvxtu041zz",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "uzr1b6z79nzct59v2nzbwd2f",
+   "title": "Abrir Chamado",
+   "graphCoordinates": {
+    "x": -400.49,
+    "y": 924.49
+   },
+   "blocks": [
+    {
+     "id": "us1hykos7inufb7joi4x6sk6",
+     "type": "text",
+     "content": {
+      "richText": [
+       {
+        "id": "2g4sZeZOxL",
+        "type": "p",
+        "children": [
+         {
+          "text": "Toque em *Abrir formulário* na mensagem acima para registrar seu chamado. A administração recebe na hora."
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "rvsx2l31tx4esomnyfnufkyh",
+     "type": "choice input",
+     "items": [
+      {
+       "id": "jwwjiobfb026oi14ymabxd81",
+       "outgoingEdgeId": "si67nc5ickbznvagr5me02a8",
+       "content": "Voltar ao Menu"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "jgn2hdvqgsmfjjy6jad9yq3m",
+   "from": {
+    "blockId": "vup38352yhtodxim3c5ls0ox",
+    "itemId": "sb00in113oyfdkbxecc3lty3"
+   },
+   "to": {
+    "groupId": "yzgyz6heo2y2mih14a0hhaa5"
+   }
+  },
+  {
+   "id": "s7i43y94epoh66ekofhhny5c",
+   "from": {
+    "blockId": "blliyjr6pzrhsi3g1y6zu7ti",
+    "itemId": "pg3vxgklmpc0mqxqvn58rrvy"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "ekorn7ilsfnphk16t1j5uutd",
+   "from": {
+    "blockId": "blliyjr6pzrhsi3g1y6zu7ti",
+    "itemId": "axbcr20mzelo7n1alic7obnh"
+   },
+   "to": {
+    "groupId": "k426aqshlndhh5xyz50requr"
+   }
+  },
+  {
+   "id": "lesrzccjvmoj3bi1qotohei2",
+   "from": {
+    "blockId": "fqrkdzw8fcct75iwbw1anf1b",
+    "itemId": "nbmndvt2ajiu2enuk3ipwpnz"
+   },
+   "to": {
+    "groupId": "ekv4awx6vv1vg96hn2aepxyn"
+   }
+  },
+  {
+   "id": "gzghdzhkjpgttoi75ai174uh",
+   "from": {
+    "blockId": "fqrkdzw8fcct75iwbw1anf1b",
+    "itemId": "rqfce1zzlekv0ln8bs081nzw"
+   },
+   "to": {
+    "groupId": "kdqsbg3ttgulb08nmhvl752q"
+   }
+  },
+  {
+   "id": "q33es9vpk5cnjgnivl67sm9x",
+   "from": {
+    "blockId": "tdltj9a7rwd1etpmqcd8m7jz",
+    "itemId": "s3g45xj6ekrbw5ckoge3iurv"
+   },
+   "to": {
+    "groupId": "mzus1bgr70an4s7av7cendry"
+   }
+  },
+  {
+   "id": "att4na56u25fig173432elrd",
+   "from": {
+    "blockId": "tv5k587zaw3lpyy2tylza34u",
+    "itemId": "e733z3dv4raaczpr8snplf5t"
+   },
+   "to": {
+    "groupId": "blfeiajj3gsdc8o5itpy9t0a"
+   }
+  },
+  {
+   "id": "dm7klffyqsijihn8eo0zp50y",
+   "from": {
+    "blockId": "vup38352yhtodxim3c5ls0ox",
+    "itemId": "jr0bg1kdyu6g8o3kmkp0qefr"
+   },
+   "to": {
+    "groupId": "keraunuzi43exyy8zkpxa6nz"
+   }
+  },
+  {
+   "id": "i8sq878dda3iz5h84rtavb16",
+   "from": {
+    "blockId": "bjg9x7u8hb3ki8svud1dglnr",
+    "itemId": "t8k8e0l6h5xdk0itcpw08ix2"
+   },
+   "to": {
+    "groupId": "qzkmuc6mb9p76qxrenn4i438"
+   }
+  },
+  {
+   "id": "wh3a10586vfxxjk1fp1shsvp",
+   "from": {
+    "blockId": "bjg9x7u8hb3ki8svud1dglnr",
+    "itemId": "jtuzkg8hk4syc8be76w7p9hb"
+   },
+   "to": {
+    "groupId": "n9blpprz0esbo1cd08d5dy4d"
+   }
+  },
+  {
+   "id": "gcua6bqx8rwyjd5c32qzfrfd",
+   "from": {
+    "blockId": "bjg9x7u8hb3ki8svud1dglnr",
+    "itemId": "otkoj5dm6rixmj13fmqkyr0c"
+   },
+   "to": {
+    "groupId": "umkki7bz84cv9bggbiw6ty8r"
+   }
+  },
+  {
+   "id": "fpsginjmd4bfissp3ruz4es8",
+   "from": {
+    "blockId": "bjg9x7u8hb3ki8svud1dglnr",
+    "itemId": "ykbtj8wcw6kofd2lib0jpi75"
+   },
+   "to": {
+    "groupId": "mx4fq9akiv35ad60s8de5vv4"
+   }
+  },
+  {
+   "id": "sz7oejvufduyshit94lrfumh",
+   "from": {
+    "blockId": "u999az8c6vm75pww2q8pdi8l",
+    "itemId": "xpa8kw1xv2t6506v569nbpy8"
+   },
+   "to": {
+    "groupId": "ff218vej0oif04j5c5bbfq8x"
+   }
+  },
+  {
+   "id": "p929i4gr8l8ueegqad366kx8",
+   "from": {
+    "blockId": "blliyjr6pzrhsi3g1y6zu7ti",
+    "itemId": "kmnc9dc7wdniud15fon4wozv"
+   },
+   "to": {
+    "groupId": "dk9g0csyhnod1q05klk3f8zl"
+   }
+  },
+  {
+   "id": "j9bwp1m3i4yyi3l3lby53j1r",
+   "from": {
+    "blockId": "dmt8niuej4pc3aog44lbh8kd",
+    "itemId": "s2vio4636jac6dp4ctled42y"
+   },
+   "to": {
+    "groupId": "mtxudyf1eeoid25ynjsfhvnq"
+   }
+  },
+  {
+   "id": "lo8ceyru1n59nix1136nuq2e",
+   "from": {
+    "blockId": "dmt8niuej4pc3aog44lbh8kd",
+    "itemId": "m17c9sqnnbu5rdmqsuc9zdpl"
+   },
+   "to": {
+    "groupId": "a0mkusye9w2yn816nm02x01i"
+   }
+  },
+  {
+   "id": "z0yxqvk8oyvd72auxb9o72i9",
+   "from": {
+    "blockId": "downfp1k5tqc2gdk9kcpl2lk",
+    "itemId": "hwccphweo8bncjqhwbyh8r9q"
+   },
+   "to": {
+    "groupId": "k62p3jcx2zp9c4pa8riim83x"
+   }
+  },
+  {
+   "id": "it6fh5dzbmj9n0q36drqpc49",
+   "from": {
+    "blockId": "v5a1nj4wus7uwgdosafja5yj",
+    "itemId": "z3vtxud4qs8xcizopznaqedd"
+   },
+   "to": {
+    "groupId": "k62p3jcx2zp9c4pa8riim83x"
+   }
+  },
+  {
+   "id": "kk2gfr1qp1jutfz5en9r6peq",
+   "from": {
+    "blockId": "dmt8niuej4pc3aog44lbh8kd",
+    "itemId": "yrvohzb073oh1se4xfm98kzg"
+   },
+   "to": {
+    "groupId": "hvnyvujy2w3lmvgzct5vm3rn"
+   }
+  },
+  {
+   "id": "uafnhl1l4ufq3ir075kzowgw",
+   "from": {
+    "blockId": "dmt8niuej4pc3aog44lbh8kd",
+    "itemId": "hj2fsa7tfybq58qasqqlyx51"
+   },
+   "to": {
+    "groupId": "p50i2rget80onzt5mi0toay9"
+   }
+  },
+  {
+   "id": "fn88xf0pbwqvdbg8vedi8uji",
+   "from": {
+    "blockId": "pp39lcmsgvdiyfvuxdy5sion",
+    "itemId": "ern0ymaa2wxftkfry2nvuvak"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "xd06w4uag5kgcy7rujym3ic4",
+   "from": {
+    "blockId": "heyds22yvvsscl3p50bpmzuh",
+    "itemId": "skoiv91rsohje3h1j9tn3hpu"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "rjf3k1ug3iidhf1tlryhe3kf",
+   "from": {
+    "blockId": "ulr9fpz157gk6rf712ioh0an",
+    "itemId": "bdmswkxmj5dle52kg10apbp1"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "r4sr3opom594lh1p6ectnip1",
+   "from": {
+    "blockId": "tdltj9a7rwd1etpmqcd8m7jz",
+    "itemId": "lojwcjkzqy4myixqb0tbzixi"
+   },
+   "to": {
+    "groupId": "n088pq6n405xcvn1ibw34pg3"
+   }
+  },
+  {
+   "id": "ul9b0u90d2b4ikrw1ni2ck0b",
+   "from": {
+    "blockId": "qee41yk0w5k2f66uemobmbbr",
+    "itemId": "lzshajim3vojy26cqmgtk5r9"
+   },
+   "to": {
+    "groupId": "n088pq6n405xcvn1ibw34pg3"
+   }
+  },
+  {
+   "id": "zmr7inmbo4a23zqp96tlgrds",
+   "from": {
+    "blockId": "ibnl37xwieon8sc3g8yjf7x8",
+    "itemId": "t9mi0gyv7agmk8ppa0b4hnsl"
+   },
+   "to": {
+    "groupId": "eocb5pymq7bx2rnqfim7x5s1"
+   }
+  },
+  {
+   "id": "hgitmox6fhx974egjv6zbd2u",
+   "from": {
+    "blockId": "tvl7vhwexmmqln1rj3fmj3qt",
+    "itemId": "zm5wzrg3bhdbdd2yz7sstuu4"
+   },
+   "to": {
+    "groupId": "eocb5pymq7bx2rnqfim7x5s1"
+   }
+  },
+  {
+   "id": "t8x72wo7cog8wu5og6zjqc8a",
+   "from": {
+    "blockId": "cfi4ll2ozgedfhc99xsrjfi6",
+    "itemId": "fixhz6fmpgszj2st3e62szun"
+   },
+   "to": {
+    "groupId": "ojauyd37odz9asug2c4j2ytr"
+   }
+  },
+  {
+   "id": "t1m4oweee3meslvubis6k1fn",
+   "from": {
+    "blockId": "ihno9ysk6w3d6uhd4ygs6bgp",
+    "itemId": "oh4rrjt4svbd9ztft3xcc1fv"
+   },
+   "to": {
+    "groupId": "ojauyd37odz9asug2c4j2ytr"
+   }
+  },
+  {
+   "id": "eqykchs8rz85avfpovmwm0pf",
+   "from": {
+    "blockId": "r31vxl0w7q6edxgc5xj5cag0",
+    "itemId": "r6fa82evc480667sij4q70mz"
+   },
+   "to": {
+    "groupId": "ojauyd37odz9asug2c4j2ytr"
+   }
+  },
+  {
+   "id": "n3pqaztoebgonw1o2bj9a8ce",
+   "from": {
+    "blockId": "h5qx6yvwo6xd6kpt3rav38b8",
+    "itemId": "ecpbxx8uu8lmg4qy969xgbez"
+   },
+   "to": {
+    "groupId": "ojauyd37odz9asug2c4j2ytr"
+   }
+  },
+  {
+   "id": "p4z6t6237ck7wjs8o71h7rs3",
+   "from": {
+    "blockId": "dhoazxu7xdqs7r5k7qj8rag4",
+    "itemId": "haf2g93ngy61igjdxc74kguz"
+   },
+   "to": {
+    "groupId": "hvnyvujy2w3lmvgzct5vm3rn"
+   }
+  },
+  {
+   "id": "mg6jcx3eezzoprreddqpwtg1",
+   "from": {
+    "blockId": "q2vvgu3gl2qwyez093vt3b4u",
+    "itemId": "wk9c8osj079lhdkfubl8yw2o"
+   },
+   "to": {
+    "groupId": "hvnyvujy2w3lmvgzct5vm3rn"
+   }
+  },
+  {
+   "id": "jiwn4ukv6shfun2od5w9ipq0",
+   "from": {
+    "blockId": "ua0blbf4qzq2h53luuhvix0d",
+    "itemId": "bmlv7fr0eeqxm3v3h5kic5f3"
+   },
+   "to": {
+    "groupId": "hvnyvujy2w3lmvgzct5vm3rn"
+   }
+  },
+  {
+   "id": "mqadcqprv0s78ph70p46din0",
+   "from": {
+    "blockId": "qsimdor69bdewoozowrougzs",
+    "itemId": "ryw0xxztyd4qw2drml5df2fq"
+   },
+   "to": {
+    "groupId": "kdqsbg3ttgulb08nmhvl752q"
+   }
+  },
+  {
+   "id": "hmj5pysnevnaubuqmrddnpxn",
+   "from": {
+    "blockId": "a37dquxjjs8qds52e5q7c2w3",
+    "itemId": "el1wqf6zxs02b2vsi5185r6v"
+   },
+   "to": {
+    "groupId": "kdqsbg3ttgulb08nmhvl752q"
+   }
+  },
+  {
+   "id": "sxlb18flvbgurwl8bq2hlrqj",
+   "from": {
+    "blockId": "tdltj9a7rwd1etpmqcd8m7jz",
+    "itemId": "sptyzh9fi78k4f0v9a3udymz"
+   },
+   "to": {
+    "groupId": "noft5i10x3fuigpzdkxl4aos"
+   }
+  },
+  {
+   "id": "xss6h0i1vqvzp3d8ak9pzupn",
+   "from": {
+    "blockId": "y7uynkltyh6acy4vs264pnld",
+    "itemId": "vczb7ln17is2efbdme2yap3u"
+   },
+   "to": {
+    "groupId": "kdqsbg3ttgulb08nmhvl752q"
+   }
+  },
+  {
+   "id": "x7535r2706g7eo21uo87tns8",
+   "from": {
+    "blockId": "tdltj9a7rwd1etpmqcd8m7jz",
+    "itemId": "z6zvytrjfzq7dxw7mizsrgl5"
+   },
+   "to": {
+    "groupId": "n088pq6n405xcvn1ibw34pg3"
+   }
+  },
+  {
+   "id": "jynmdj3ssg93grzl3cqmbg6u",
+   "from": {
+    "blockId": "p08jqhanswgddysgl3pbfhpu",
+    "itemId": "ze7aleaas1odrubshiqbmyzo"
+   },
+   "to": {
+    "groupId": "ekv4awx6vv1vg96hn2aepxyn"
+   }
+  },
+  {
+   "id": "zohdf1vkwcg38wf9kyc4nqkt",
+   "from": {
+    "blockId": "dmt8niuej4pc3aog44lbh8kd",
+    "itemId": "xtkbmeagm2p7dcoi3e5mg7p6"
+   },
+   "to": {
+    "groupId": "yqj458khutj0u87w9lmz3h45"
+   }
+  },
+  {
+   "id": "p0m8vvje3lmmakkj26r4zkph",
+   "from": {
+    "blockId": "yrbwki2mt5g6vv0eybrs54g7",
+    "itemId": "rzm2p8hbebhvwbw94n2e19xu"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "etugkch6tp6947x18npgdjbr",
+   "from": {
+    "blockId": "gymhzl0fzdlli3755j6bv2dm",
+    "itemId": "qbnhnk64y3fo42dezy4y1tgq"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "yifewuej2nmay2p7i2wglmqc",
+   "from": {
+    "blockId": "s0bnrr5kbcr2kbf22s325bit",
+    "itemId": "ztr0ts4wtgxz13v4uyi9yz33"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "hn55kqz625jik773kbejehqj",
+   "from": {
+    "blockId": "kt45nk58ueiz8d9xbivqkerv",
+    "itemId": "afe0faw1ceyrhkgw4cdc2xim"
+   },
+   "to": {
+    "groupId": "nxlel26g98e5ajnexixfq70c"
+   }
+  },
+  {
+   "id": "vyansse8rtmk6kq3fts5e4pa",
+   "from": {
+    "blockId": "tdltj9a7rwd1etpmqcd8m7jz",
+    "itemId": "zyzu9roi5zavt1wvyftsv4u0"
+   },
+   "to": {
+    "groupId": "p0lc104et7gd2f3p0e7y2j0z"
+   }
+  },
+  {
+   "id": "eg1l611e5j3oc83z0zopc5kq",
+   "from": {
+    "blockId": "qee41yk0w5k2f66uemobmbbr",
+    "itemId": "iquhgiqunfxegfv4xekmhkjv"
+   },
+   "to": {
+    "groupId": "s41m9dlmv0sm5rmh35ykhx48"
+   }
+  },
+  {
+   "id": "iahmymuif5s1k9pjtijbt572",
+   "from": {
+    "blockId": "pp39lcmsgvdiyfvuxdy5sion",
+    "itemId": "m3eswk7g80ghcrd95780rs8z"
+   },
+   "to": {
+    "groupId": "n2azb8vzdbq4vedp1bm6z1lf"
+   }
+  },
+  {
+   "id": "l5o6ptnrw7nz9xbr7m1yysca",
+   "from": {
+    "blockId": "heyds22yvvsscl3p50bpmzuh",
+    "itemId": "lrbykg67ab89qwne116j5i9m"
+   },
+   "to": {
+    "groupId": "vv0a2puidvudpshhw82xj0wk"
+   }
+  },
+  {
+   "id": "rqobg6qcujmn9mm6vivpa4l5",
+   "from": {
+    "blockId": "ulr9fpz157gk6rf712ioh0an",
+    "itemId": "k6vupno7cd0ma38j8eslmfn5"
+   },
+   "to": {
+    "groupId": "yt5xn1fom9twxdshkswqq4yn"
+   }
+  },
+  {
+   "id": "w196hasbhclgwnuvs1vydau9",
+   "from": {
+    "blockId": "y4i4qmxh25g3kaxhngr3iaa3",
+    "itemId": "f2u65tmkfmy8tq2cuqo3dr37"
+   },
+   "to": {
+    "groupId": "mtxudyf1eeoid25ynjsfhvnq"
+   }
+  },
+  {
+   "id": "y1jlukf2pbmh1drtfp847eqi",
+   "from": {
+    "blockId": "u68b5vfazie7aslwn9xwwwnf",
+    "itemId": "w831u8ubbu1vsaibvzdbcoor"
+   },
+   "to": {
+    "groupId": "a0mkusye9w2yn816nm02x01i"
+   }
+  },
+  {
+   "id": "vhn4qhtkvb18snzl72s4cgy5",
+   "from": {
+    "blockId": "catxuiz8p62czyf8g9myom9a",
+    "itemId": "t46rcibw0bf4drcki6p303lc"
+   },
+   "to": {
+    "groupId": "p50i2rget80onzt5mi0toay9"
+   }
+  },
+  {
+   "id": "trd1xq87zt8g5hd1kto70wex",
+   "from": {
+    "blockId": "qt1hkg18ve7ae2hk72hym12a",
+    "itemId": "t18tpp4la6kykxhz1x3vlo22"
+   },
+   "to": {
+    "groupId": "ftahdq2m7sp9jcidt9dxi63c"
+   }
+  },
+  {
+   "id": "ea0si5jryiq9eapvhxav2lv0",
+   "from": {
+    "blockId": "yns6fumbdcy9prhr9rv48wu1",
+    "itemId": "pkkcsmhvd6d9za3nbx2ycjv7"
+   },
+   "to": {
+    "groupId": "ekv4awx6vv1vg96hn2aepxyn"
+   }
+  },
+  {
+   "id": "giwawo9fmged0gc2wq7aysbq",
+   "from": {
+    "blockId": "ro0vu7q2obe6nwuq8brkwk9y",
+    "itemId": "f4mym4v7526c4ldf0ajmefl1"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "ofl0tae3wbcfza1bo6l3cbig",
+   "from": {
+    "eventId": "azttd2vtm9nayge5241o3p1m"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "cwcwk33ccm0efxxjserw5wag",
+   "from": {
+    "blockId": "tv5k587zaw3lpyy2tylza34u",
+    "itemId": "hdu93be758d02gsggostvo25"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "z2b44nofxkm5x5hmfhb9t8mc",
+   "from": {
+    "blockId": "fqrkdzw8fcct75iwbw1anf1b",
+    "itemId": "lejkcsasthvgpjf6pk1o0h06"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "mgw2vpd8sw38w631jypthj4w",
+   "from": {
+    "blockId": "blliyjr6pzrhsi3g1y6zu7ti",
+    "itemId": "xog0jeavslql6snumt85g4ol"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "i2xe46p353zy3q397mcl3tp0",
+   "from": {
+    "blockId": "vup38352yhtodxim3c5ls0ox",
+    "itemId": "xcwh60rucv5v0t8wlp62uatm"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "n6vqpy1rsua770agap0862ca",
+   "from": {
+    "blockId": "gnd4xxa6i5otriwylktbcqlz",
+    "itemId": "b73pqgr41orp0ofr07us2kae"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "uxowfaupraovruhhwz3p4ayh",
+   "from": {
+    "blockId": "h9sn69yp6gr0ykvgl9l4mqco",
+    "itemId": "gdw873k0vqcugggrhcxio4g5"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "itnm0zz8edzoqnpdbjped0j8",
+   "from": {
+    "blockId": "hf1llk2pruj9pniqc6iwo9da",
+    "itemId": "spq9uhe1i6vyezw1b23z08g4"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "ko2wc1nnfe5m61buoneckack",
+   "from": {
+    "blockId": "u999az8c6vm75pww2q8pdi8l",
+    "itemId": "hb3885kfkij7uxy9vzfal00u"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "e6n8ssf47j310poqix8vxdi3",
+   "from": {
+    "blockId": "bjg9x7u8hb3ki8svud1dglnr",
+    "itemId": "kem2j00bt4gdx4yuribs5iqq"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "mbmz3ch3ksnfw9a6yx5syz0i",
+   "from": {
+    "blockId": "qee41yk0w5k2f66uemobmbbr",
+    "itemId": "jqfsnd3qv1dujxchh1z2vxlp"
+   },
+   "to": {
+    "groupId": "f73uf1wxj6fwnwlchow5j08j"
+   }
+  },
+  {
+   "id": "fnw3syucby8g2kyb8all5rb9",
+   "from": {
+    "blockId": "rniw3twxsk3b1zrfemeatkzh",
+    "itemId": "qgu9mxu2mpcxmos7zpfc9t88"
+   },
+   "to": {
+    "groupId": "y0et55amw1mai2x04s70cb5s"
+   }
+  },
+  {
+   "id": "qxilaxm5h7as01eo5qs44qgo",
+   "from": {
+    "blockId": "rniw3twxsk3b1zrfemeatkzh",
+    "itemId": "rhp1uhugacrxixembkn4jamt"
+   },
+   "to": {
+    "groupId": "un5s0qpsxcofxbltf2ppvxxi"
+   }
+  },
+  {
+   "id": "ek03d25pyzkhsyyn01as2myc",
+   "from": {
+    "blockId": "rniw3twxsk3b1zrfemeatkzh",
+    "itemId": "kju3lpcziwvd1jod9qprvwd1"
+   },
+   "to": {
+    "groupId": "dvmgs3uwxwxtm2tq4ahpyyvm"
+   }
+  },
+  {
+   "id": "ghl8cgc1pqymz6d3p814zp0b",
+   "from": {
+    "blockId": "rniw3twxsk3b1zrfemeatkzh",
+    "itemId": "usfzrq2a00z7crf9sz1jo78x"
+   },
+   "to": {
+    "groupId": "ipgrimv3io8fw4uk0kqrrhlb"
+   }
+  },
+  {
+   "id": "zuhy3nwe6f1hqgotuwpjttdu",
+   "from": {
+    "blockId": "kooex26yqjg6lz1ybjin64c3",
+    "itemId": "ar4eg764dkf3ok3fbot1ehwl"
+   },
+   "to": {
+    "groupId": "qhwl2uu8c5q4prp1touqngys"
+   }
+  },
+  {
+   "id": "lrixb3ylzkxxgfpgswaqt0yn",
+   "from": {
+    "blockId": "eo988uh29abqx642exbfz7km",
+    "itemId": "wy4ohh9fu8193zuofb7nm17y"
+   },
+   "to": {
+    "groupId": "qdj2z00ov614hxakt94hfunn"
+   }
+  },
+  {
+   "id": "z93rr50bbm286go3az5dpqt4",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "s5yjs5rhbq8veaiugoolwrl5"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "f7zgchimvs3lohzvxtu041zz",
+   "from": {
+    "blockId": "eo988uh29abqx642exbfz7km",
+    "itemId": "bblawstethqzqlp65l3cfvmk"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "xbu0hsq72scjd2hqpkez8ub8",
+   "from": {
+    "blockId": "bi4g3mdsfvwm6b23msofqr2v",
+    "itemId": "k4qiy2d3i95nlygfwars7hnl"
+   },
+   "to": {
+    "groupId": "zlyart6zjt0utqqdutiv07kz"
+   }
+  },
+  {
+   "id": "ev3ly3y6sd9r1vu8yit7mpbo",
+   "from": {
+    "blockId": "kooex26yqjg6lz1ybjin64c3",
+    "itemId": "xz44hllfneac6fr2rowq7px3"
+   },
+   "to": {
+    "groupId": "hvnyvujy2w3lmvgzct5vm3rn"
+   }
+  },
+  {
+   "id": "j5ys8njp46v6046tnl1nq0qe",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "z12ery8hn32lf9k6fpldcvaw"
+   },
+   "to": {
+    "groupId": "k62p3jcx2zp9c4pa8riim83x"
+   }
+  },
+  {
+   "id": "em4njar9ai39yp493foyt9kj",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "akvqq680j535h8f15age00wa"
+   },
+   "to": {
+    "groupId": "cv9muuezz8t7kyzsgbmjgi8m"
+   }
+  },
+  {
+   "id": "s0axfjuqgnngpy0wa7mzz2d7",
+   "from": {
+    "blockId": "kooex26yqjg6lz1ybjin64c3",
+    "itemId": "xwhmmd03vw0jpid4uqb4rhmz"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "stz2u5pemo7gmyjscuby1b8w",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "sqbhnljdad2zwa0wg606idio"
+   },
+   "to": {
+    "groupId": "eocb5pymq7bx2rnqfim7x5s1"
+   }
+  },
+  {
+   "id": "nlwvix29906qv1vp8o2w1vei",
+   "from": {
+    "blockId": "kooex26yqjg6lz1ybjin64c3",
+    "itemId": "fou11v5blmvj6psm5o1g38j9"
+   },
+   "to": {
+    "groupId": "ftahdq2m7sp9jcidt9dxi63c"
+   }
+  },
+  {
+   "id": "y59scfh2vrdnyt2gwzodmgsp",
+   "from": {
+    "blockId": "kooex26yqjg6lz1ybjin64c3",
+    "itemId": "ewg8qnbnpyt95gu28fz0nul3"
+   },
+   "to": {
+    "groupId": "n088pq6n405xcvn1ibw34pg3"
+   }
+  },
+  {
+   "id": "eyv68u1e3ur5xsvrioax9vhr",
+   "from": {
+    "blockId": "bi4g3mdsfvwm6b23msofqr2v",
+    "itemId": "h9hwobeprv8ofrki4hjcbv2j"
+   },
+   "to": {
+    "groupId": "ojauyd37odz9asug2c4j2ytr"
+   }
+  },
+  {
+   "id": "f73aqgl9pwkrkknm2ac4lkjg",
+   "from": {
+    "blockId": "bi4g3mdsfvwm6b23msofqr2v",
+    "itemId": "crip5ves2mwh7vwm0zu5dvg4"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "vycga4kiekb7qhtidx3dlkdb",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "bb02em83phh0zck5jtkg8nmy"
+   },
+   "to": {
+    "groupId": "qzkmuc6mb9p76qxrenn4i438"
+   }
+  },
+  {
+   "id": "qff47cq28r2q6nkgognn323i",
+   "from": {
+    "blockId": "tzfidbmw69a3u4ybr5wpuqe8",
+    "itemId": "vep5w4usmtdg2cxf6ok3dqju"
+   },
+   "to": {
+    "groupId": "f73uf1wxj6fwnwlchow5j08j"
+   }
+  },
+  {
+   "id": "si67nc5ickbznvagr5me02a8",
+   "from": {
+    "blockId": "rvsx2l31tx4esomnyfnufkyh",
+    "itemId": "jwwjiobfb026oi14ymabxd81"
+   },
+   "to": {
+    "groupId": "f96mlb9gr1x9meolhnotfo11"
+   }
+  },
+  {
+   "id": "nb1x2niupyj2z3kuum0eoesv",
+   "from": {
+    "blockId": "rniw3twxsk3b1zrfemeatkzh",
+    "itemId": "gre3btvpvwlt8m3pht0iuw72"
+   },
+   "to": {
+    "groupId": "uzr1b6z79nzct59v2nzbwd2f"
+   }
+  }
+ ],
+ "variables": [
+  {
+   "id": "vxxemyk8wwnssy3tuoniqxdnj",
+   "name": "idade",
+   "isSessionVariable": false
+  },
+  {
+   "id": "vc4vjrphpx2tpwmejig85ppt2",
+   "name": "nome",
+   "isSessionVariable": false
+  },
+  {
+   "id": "vv50j6oaakperwkk41aawdx83",
+   "name": "resultado_vaga",
+   "isSessionVariable": true
+  },
+  {
+   "id": "vu49bv8u8ht4v9v2ja901k7kb",
+   "name": "vaga",
+   "isSessionVariable": true
+  },
+  {
+   "id": "vdxf428thyd5x329wx7bhtkd8",
+   "name": "pavimento",
+   "isSessionVariable": true
+  },
+  {
+   "id": "vc5t1g1471jawuuf8izp0v21k",
+   "name": "tipo",
+   "isSessionVariable": true
+  },
+  {
+   "id": "vdprb234dadcr5h9inc6f0ams",
+   "name": "apto",
+   "isSessionVariable": false
+  },
+  {
+   "id": "vvx57kljqh27fdzxf93avb2xv",
+   "name": "torre",
+   "isSessionVariable": false
+  }
+ ],
+ "theme": {
+  "general": {
+   "background": {
+    "content": "#598E71"
+   },
+   "progressBar": {
+    "isEnabled": false
+   }
+  },
+  "chat": {
+   "container": {
+    "color": "#666460"
+   },
+   "hostBubbles": {
+    "backgroundColor": "#FFFFFF"
+   },
+   "buttons": {
+    "backgroundColor": "#0042DA"
+   }
+  }
+ },
+ "selectedThemeTemplateId": null,
+ "settings": {
+  "general": {
+   "isBrandingEnabled": true,
+   "isInputPrefillEnabled": false,
+   "rememberUser": {
+    "isEnabled": false
+   }
+  },
+  "whatsApp": {
+   "isEnabled": false,
+   "isWebhookForwardingEnabled": false
+  }
+ },
+ "createdAt": "2026-10-23T00:24:09.164Z",
+ "updatedAt": "2026-11-26T02:54:36.406Z",
+ "icon": null,
+ "folderId": null,
+ "publicId": "whatsapp-project-bvn50go",
+ "customDomain": null,
+ "workspaceId": "cms7k99a300000akv4c6q617x",
+ "resultsTablePreferences": null,
+ "isArchived": false,
+ "isClosed": false,
+ "whatsAppCredentialsId": null,
+ "riskLevel": null,
+ "spaceId": null
+}

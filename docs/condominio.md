@@ -1,0 +1,58 @@
+# Modo condomínio (Central Max Buriti)
+
+Este repositório (`Japinha01/central-maxburiti`) é uma cópia do CRM JapaX dedicada a condomínios.
+Plano: adicionar `PERFIL=condominio` (padrão neste repositório) para trocar menu, telas e palavras, mantendo o código
+do CRM o mais parecido possível para facilitar trazer correções de lá. Cada condomínio = uma instância separada na VPS.
+
+Primeiro cliente: **Residencial Max Buriti** (Goiânia), 192 unidades (Torres A e B, 12 andares × 8 aptos),
+~85 moradores no WhatsApp. Hoje o bot roda em Make + Typebot; a meta é tirar o Make e dar à gestão um painel.
+
+## Princípios de interface (pedido do Japa)
+
+- **Simples e organizado**: o síndico não pode achar confuso.
+- Menu curto, só com o que o condomínio usa: **Início · Conversas · Chamados · Avisos · Moradores · Assistente · Equipe**.
+- Palavras do condomínio, não de vendas: morador (não lead), chamado (não card de funil), aviso (não transmissão).
+- Nada de funil de vendas, valor em R$, etiquetas de produto, "Não é lead" etc. no modo condomínio.
+- Referência visual: protótipo aprovado para apresentação (Central Max Buriti, artifact `ee6ee803-cf6b-497b-9f51-efe5e8d0b74c`).
+
+## Como o WhatsApp é atendido
+
+| O morador… | Quem responde |
+|---|---|
+| toca num botão do menu | Typebot (fluxo atual "Residencial Max buriti", publicId `whatsapp-project-bvn50go`) |
+| envia formulário (Flow) de chamado ou vaga | CRM direto (`interactive.type = nfm_reply`, diferenciado pelo `flow_token`) |
+| escreve texto livre | assistente de IA (se ligado); senão menu ou equipe |
+| está numa conversa com dono | ninguém automático; só a equipe |
+
+"Falar com Administração / Zelador / Jurídico / Financeiro / Portaria" deixa de mandar cartão de contato:
+vira **transferência** para o usuário da equipe, na mesma conversa.
+
+## Banco (migração 017_condominio.sql)
+
+- `unidades`: torre, número, vaga, pavimento (SS1/Térreo/PG1), tipo, área. Importada da planilha de vagas.
+- `leads.unidade_id` e `leads.vinculo` (proprietário/inquilino/morador).
+- `chamados`: protocolo, categoria, local, área (comum/unidade), urgência, status
+  (aberto → andamento → construtora → concluído; cancelado), foto, responsável (usuário ou externo).
+- `chamado_eventos`: linha do tempo; `avisou_morador` marca o que foi enviado ao morador.
+
+## Etapas
+
+1. **Base**: migração 017, `PERFIL` no config, menu e nomes do modo condomínio.
+2. **Moradores e vagas**: tela Moradores, importar planilha de vagas (xlsx/csv), ligar contato ↔ unidade.
+3. **Chamados**: receber o Flow de chamado, quadro por status, detalhe com histórico, mudar status
+   avisando o morador (template de utilidade `chamado_atualizado`), chamado de unidade → construtora.
+4. **Vaga pelo WhatsApp**: Flow de vaga consulta `unidades` (substitui o Apps Script).
+5. **Avisos**: transmissões com público por torre; importar os ~85 telefones do Data Store do Make.
+6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
+   manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
+7. **Virada**: instância `maxburiti` na VPS, webhook da Meta apontado para ela, cenário do Make
+   **pausado (não apagado)** por 2–4 semanas como plano de volta.
+
+## Pendências com o Japa
+
+- Credenciais da Meta do número do Max Buriti (app próprio ou o JapaX_Manager? — define se precisa
+  rotear por `phone_number_id`).
+- Planilha de vagas atual (a do Apps Script) e export do Data Store do Make.
+- Typebot: token de API e ID do bot.
+- Corrigir no Typebot atual: "Falar com o Zelador" aponta para a Portaria; "Falar com o Jurídico" aponta para
+  a Nayane; "Falar c/ Sub Síndico" sem saída e sem telefone.

@@ -1,0 +1,256 @@
+{
+  "version": "6",
+  "id": "japax-atendimento",
+  "name": "JapaX - Atendimento WhatsApp",
+  "events": [
+    {
+      "id": "evt_start",
+      "type": "start",
+      "graphCoordinates": {
+        "x": 0,
+        "y": 0
+      },
+      "outgoingEdgeId": "edge_start"
+    }
+  ],
+  "groups": [
+    {
+      "id": "grp_boas_vindas",
+      "title": "Boas-vindas",
+      "graphCoordinates": {
+        "x": 0,
+        "y": 120
+      },
+      "blocks": [
+        {
+          "id": "blk_ola",
+          "type": "text",
+          "content": {
+            "richText": [
+              {
+                "type": "p",
+                "children": [
+                  {
+                    "text": "Olá! 👋 Aqui é a "
+                  },
+                  {
+                    "text": "JapaX Softwares"
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "blk_pergunta_nome",
+          "type": "text",
+          "content": {
+            "richText": [
+              {
+                "type": "p",
+                "children": [
+                  {
+                    "text": "Como posso te chamar?"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "blk_nome",
+          "type": "text input",
+          "options": {
+            "labels": {
+              "placeholder": "Seu nome"
+            },
+            "variableId": "var_nome"
+          },
+          "outgoingEdgeId": "edge_menu"
+        }
+      ]
+    },
+    {
+      "id": "grp_menu",
+      "title": "Menu",
+      "graphCoordinates": {
+        "x": 420,
+        "y": 120
+      },
+      "blocks": [
+        {
+          "id": "blk_menu_txt",
+          "type": "text",
+          "content": {
+            "richText": [
+              {
+                "type": "p",
+                "children": [
+                  {
+                    "text": "Prazer, {{nome}}! Sobre o que você quer falar?"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "blk_menu",
+          "type": "choice input",
+          "items": [
+            {
+              "id": "itm_guilda",
+              "content": "Guilda",
+              "outgoingEdgeId": "edge_itm_guilda"
+            },
+            {
+              "id": "itm_duam",
+              "content": "duam",
+              "outgoingEdgeId": "edge_itm_duam"
+            },
+            {
+              "id": "itm_youtube",
+              "content": "Central YouTube",
+              "outgoingEdgeId": "edge_itm_youtube"
+            },
+            {
+              "id": "itm_outro",
+              "content": "Outro assunto",
+              "outgoingEdgeId": "edge_itm_outro"
+            }
+          ],
+          "options": {
+            "variableId": "var_assunto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "grp_fim",
+      "title": "Passa para a equipe",
+      "graphCoordinates": {
+        "x": 840,
+        "y": 120
+      },
+      "blocks": [
+        {
+          "id": "blk_fim",
+          "type": "text",
+          "content": {
+            "richText": [
+              {
+                "type": "p",
+                "children": [
+                  {
+                    "text": "Obrigado, {{nome}}! Já avisei a equipe sobre "
+                  },
+                  {
+                    "text": "{{assunto}}"
+                  },
+                  {
+                    "text": " e em instantes alguém te responde por aqui. 🙌"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_start",
+      "from": {
+        "eventId": "evt_start"
+      },
+      "to": {
+        "groupId": "grp_boas_vindas"
+      }
+    },
+    {
+      "id": "edge_menu",
+      "from": {
+        "blockId": "blk_nome"
+      },
+      "to": {
+        "groupId": "grp_menu"
+      }
+    },
+    {
+      "id": "edge_itm_guilda",
+      "from": {
+        "blockId": "blk_menu",
+        "itemId": "itm_guilda"
+      },
+      "to": {
+        "groupId": "grp_fim"
+      }
+    },
+    {
+      "id": "edge_itm_duam",
+      "from": {
+        "blockId": "blk_menu",
+        "itemId": "itm_duam"
+      },
+      "to": {
+        "groupId": "grp_fim"
+      }
+    },
+    {
+      "id": "edge_itm_youtube",
+      "from": {
+        "blockId": "blk_menu",
+        "itemId": "itm_youtube"
+      },
+      "to": {
+        "groupId": "grp_fim"
+      }
+    },
+    {
+      "id": "edge_itm_outro",
+      "from": {
+        "blockId": "blk_menu",
+        "itemId": "itm_outro"
+      },
+      "to": {
+        "groupId": "grp_fim"
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_telefone",
+      "name": "telefone"
+    },
+    {
+      "id": "var_nome_whatsapp",
+      "name": "nome_whatsapp"
+    },
+    {
+      "id": "var_nome",
+      "name": "nome"
+    },
+    {
+      "id": "var_assunto",
+      "name": "assunto"
+    }
+  ],
+  "theme": {},
+  "selectedThemeTemplateId": null,
+  "settings": {},
+  "icon": null,
+  "folderId": null,
+  "publicId": null,
+  "customDomain": null,
+  "resultsTablePreferences": null,
+  "isArchived": false,
+  "isClosed": false,
+  "whatsAppCredentialsId": null,
+  "riskLevel": null,
+  "createdAt": "2026-12-01T23:30:00.000Z",
+  "updatedAt": "2026-12-01T23:30:00.000Z"
+}

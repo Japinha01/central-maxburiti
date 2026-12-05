@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+const bool = z
+  .string()
+  .optional()
+  .transform((v) => v === 'true' || v === '1');
+
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() !== '' ? v.trim() : undefined));
+
+const list = z
+  .string()
+  .optional()
+  .transform((v) =>
+    (v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+const schema = z.object({
+  NODE_ENV: z.string().default('development'),
+  PORT: z.coerce.number().default(3100),
+  HOST: z.string().default('0.0.0.0'),
+
+  DATABASE_URL: z.string().default('postgres://crm:crm@localhost:5432/crm'),
+
+  WA_PHONE_NUMBER_ID: optional,
+  WA_ACCESS_TOKEN: optional,
+  WA_APP_SECRET: optional,
+  WA_VERIFY_TOKEN: optional,
+  WA_GRAPH_VERSION: z.string().default('v23.0'),
+  // Conta do WhatsApp Business (WABA): usada para listar os templates aprovados no painel.
+  WA_WABA_ID: optional,
+
+  // Para onde o webhook da Meta é repassado (ex.: o webhook do Make). Vários separados por vírgula.
+  FORWARD_WEBHOOK_URLS: list,
+
+  // Typebot ligado direto ao CRM (sem Make). Vazio = desligado.
+  TYPEBOT_URL: z.string().default('https://typebot.io'),
+  TYPEBOT_PUBLIC_ID: optional,
+  TYPEBOT_API_TOKEN: optional,
+  // Para editar o fluxo pelo painel: ID do bot no editor (URL /typebots/<id>/edit) e endereço do editor.
+  TYPEBOT_ID: optional,
+  TYPEBOT_BUILDER_URL: z.string().default('https://app.typebot.io'),
+
+  // E-mail de convite (Resend). Sem a chave, o painel mostra o link do convite para copiar.
+  RESEND_API_KEY: optional,
+  EMAIL_FROM: z.string().default('JapaX CRM <convites@japax01.com.br>'),
+  // Endereço público do painel, usado nos links dos e-mails.
+  PUBLIC_URL: z.string().default('https://crm.japax01.com.br'),
+
+  // Agente de IA (Claude). Sem a chave, o agente fica indisponível no painel.
+  ANTHROPIC_API_KEY: optional,
+  AGENTE_MODELO: z.string().default('claude-opus-5-5'),
+
+  // Notificações push. Vazio = o CRM gera as chaves e guarda no banco.
+  VAPID_PUBLIC_KEY: optional,
+  VAPID_PRIVATE_KEY: optional,
+
+  // Token que o Make usa para registrar no CRM as mensagens que a automação enviou.
+  API_TOKEN: optional,
+
+  ADMIN_USER: z.string().default('admin'),
+  ADMIN_PASSWORD: optional,
+  DEMO_MODE: bool,
+});
+
+export type Config = z.infer<typeof schema>;
+export const config: Config = schema.parse(process.env);

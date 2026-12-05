@@ -1,0 +1,50 @@
+# Sobe na VPS: docker compose up -d --build
+# O app escuta só em 127.0.0.1:3100; o nginx da VPS publica em https://crm.japax01.com.br (ver deploy/nginx-crm.conf).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3100
+      DATABASE_URL: postgres://crm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/crm
+    ports:
+      - "127.0.0.1:3100:3100"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: crm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm"]
+      interval: 5s
+      retries: 10
+
+  # Cópia diária do banco em ./backups, mantendo as últimas 14 (guarde também fora da VPS)
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: >
+      sh -c 'while true; do
+        pg_dump -h db -U crm crm | gzip > /backups/crm-$$(date +%F).sql.gz;
+        ls -1t /backups/*.sql.gz | tail -n +15 | xargs -r rm -f;
+        sleep 86400; done'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
