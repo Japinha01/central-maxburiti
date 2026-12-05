@@ -29,6 +29,10 @@ const schema = z.object({
   PERFIL: z.enum(['condominio', 'crm']).default('condominio'),
   // Nome do condomínio mostrado no painel, no app e nos e-mails (modo condomínio).
   CONDOMINIO_NOME: z.string().default('Residencial Max Buriti'),
+  // Para criar a lista de apartamentos sem planilha: torres, andares e apartamentos por andar (101…1208).
+  CONDOMINIO_TORRES: z.string().default('A,B').transform((v) => v.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)),
+  CONDOMINIO_ANDARES: z.coerce.number().int().min(1).max(60).default(12),
+  CONDOMINIO_APTOS_POR_ANDAR: z.coerce.number().int().min(1).max(99).default(8),
 
   DATABASE_URL: z.string().default('postgres://crm:crm@localhost:5432/crm'),
 

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { condominio, marca, termo } from '../perfil.js';
+import { opcoesVinculo } from './condominio.js';
 import { config } from '../config.js';
 import { one, query, tx } from '../db.js';
 import {
@@ -297,6 +298,12 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
   const atividades = await query<{ texto: string; criado_em: Date }>('SELECT texto, criado_em FROM atividades WHERE lead_id = $1 ORDER BY id DESC LIMIT 30', [lead.id]);
   const base = `/painel/leads/${lead.id}`;
   const dono = usuarios.find((u) => u.id === lead.responsavel_id);
+  const ap = condominio
+    ? await one<{ nome: string; vinculo: string | null; vaga: string | null }>(
+        `SELECT u.torre || ' ' || u.numero AS nome, l.vinculo, u.vaga FROM leads l JOIN unidades u ON u.id = l.unidade_id WHERE l.id = $1`,
+        [lead.id],
+      )
+    : undefined;
   const botTxt = lead.repasse_pausado
     ? `${icon('pause')}<span class="grow">Bot pausado: atendimento humano.</span>`
     : `${icon('play')}<span class="grow">${botOn ? 'O bot está atendendo.' : 'Mensagens seguem para a automação.'}</span>`;
@@ -324,6 +331,17 @@ ${
 <h3>Bot</h3>
 <form method="post" action="${base}/repasse" class="botbox">${botTxt}<button class="sec sm">${lead.repasse_pausado ? 'Reativar' : 'Pausar'}</button></form>
 
+${
+    condominio
+      ? `<h3>Apartamento</h3>
+<form method="post" action="${base}/unidade" class="row" style="flex-wrap:wrap;gap:6px">
+  <input name="unidade" value="${esc(ap?.nome ?? '')}" placeholder="Ex.: A 302" style="width:110px" aria-label="Apartamento">
+  <select name="vinculo" style="width:auto" aria-label="Vínculo">${opcoesVinculo(ap?.vinculo ?? null)}</select>
+  <button class="sec sm">Salvar</button>
+</form>
+${ap?.vaga ? `<p class="muted" style="margin:6px 0 0"><small>Vaga ${esc(ap.vaga)}</small></p>` : ''}`
+      : ''
+  }
 <div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Dados do ${termo.contato}</h3>${
     agenteConfigurado() && !condominio
       ? `<form method="post" action="${base}/organizar" data-wait="Lendo a conversa…"><button class="sec sm" title="A IA lê a conversa e preenche ficha, valor, etapa e uma nota interna. Não escreve para o cliente.">✨ Organizar com IA</button></form>`

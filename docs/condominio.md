@@ -40,7 +40,11 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
 1. **Base** ✅: migração 017, `PERFIL` no config (`src/perfil.ts`), menu e nomes do modo condomínio, marca verde/laranja,
    telas Chamados (quadro por status, só leitura) e Moradores (unidades e vagas, só leitura). A tela Assistente não edita nem
    publica o fluxo do Typebot no condomínio. Testes do modo condomínio em `test/condominio.test.ts`; `crm.test.ts` roda com `PERFIL=crm`.
-2. **Moradores e vagas**: tela Moradores, importar planilha de vagas (xlsx/csv), ligar contato ↔ unidade.
+2. **Moradores e vagas** ✅: importar planilha de vagas (.xlsx ou .csv, sem dependência nova: `src/crm/planilha.ts`) em Moradores
+   (só admin; atualiza os apartamentos da planilha e não apaga nenhum; vaga dupla em duas linhas vira `169 + 169A`;
+   colunas Nome/Telefone/Vínculo opcionais ligam o morador). Botão para criar os 192 apartamentos sem vagas
+   (`CONDOMINIO_TORRES`, `CONDOMINIO_ANDARES`, `CONDOMINIO_APTOS_POR_ANDAR`). Ligar contato ↔ apartamento pela ficha da
+   conversa (campo Apartamento + vínculo) ou pela lista "Contatos sem apartamento" em Moradores. Regras em `src/crm/unidades.ts`.
 3. **Chamados**: receber o Flow de chamado, quadro por status, detalhe com histórico, mudar status
    avisando o morador (template de utilidade `chamado_atualizado`), chamado de unidade → construtora.
 4. **Vaga pelo WhatsApp**: Flow de vaga consulta `unidades` (substitui o Apps Script).
