@@ -46,5 +46,6 @@ Na Central, essas opções viram transferência para a equipe.
 1. "Falar com o Zelador" está ligado à tela "Falar com Portaria" (manda o contato da portaria).
 2. "Falar com o Jurídico" está ligado à tela "Falar com Nayane" (cobrança).
 3. "Falar c/ Sub Sindico" não tem saída, e o contato do subsíndico está sem telefone.
-4. A senha do Wi-Fi é enviada para **qualquer** número que escrever. Na Central: só para números ligados a uma unidade.
+4. A senha do Wi-Fi é enviada para **qualquer** número que escrever. Na Central (etapa 6): só para morador com apartamento
+   confirmado; o botão é respondido pela Central e o Typebot não é chamado. Depois da virada, tirar a senha do bloco do Typebot.
 5. O botão "Projetos" manda a todos o link do portal FastBuilt do síndico (com notas fiscais e laudos). Confirmar com o síndico.

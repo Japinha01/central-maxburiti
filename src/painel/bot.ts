@@ -5,6 +5,7 @@ import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
 import { ESFORCOS, MODELOS, agenteConfigurado, agenteUsuario, getAgente, saveAgente } from '../crm/agente.js';
+import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase } from '../crm/assistente.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
 
@@ -57,19 +58,36 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
   ${admin && agenteConfigurado() ? `<button name="acao" value="${agOn ? 'desligar' : 'ligar'}" class="${agOn ? 'sec' : ''}">${agOn ? `${icon('pause')}Desligar` : `${icon('play')}Ligar`}</button>` : ''}</div>
   ${semSaber.length && !condominio ? `<div class="flash erro" style="margin-top:10px">${icon('info')}<span>Sem informações para o agente: ${semSaber.map((p) => esc(p.nome)).join(', ')}. Preencha em <a href="/painel/configuracoes?aba=projetos">Configurações › Projetos</a>; sem isso ele passa esses assuntos para a equipe.</span></div>` : ''}
   <label>Nome do agente <span class="muted">(${condominio ? 'o morador' : 'o cliente'} vê só o primeiro nome: *${esc(agPrimeiro)}*: mensagem)</span></label><input name="nome" value="${esc(agNome)}" maxlength="40" required ${dis}>
-  <label>Sobre a empresa e o jeito de falar</label><textarea name="sobre" rows="3" maxlength="4000" ${dis}>${esc(ag.sobre)}</textarea>
-  <label>Regras extras <span class="muted">(opcional)</span></label><textarea name="instrucoes" rows="3" maxlength="4000" placeholder="Ex.: não fale de preço do Guilda, sempre ofereça uma call de 15 minutos…" ${dis}>${esc(ag.instrucoes)}</textarea>
-  <label class="check"><input type="checkbox" name="organizar" value="1" ${ag.organizar ? 'checked' : ''} ${dis}> <b>Organizar as conversas da equipe</b> <small class="muted">30 minutos depois da última mensagem de uma conversa em que alguém da equipe respondeu, ${esc(agPrimeiro)} lê o chat e preenche a ficha, o valor, a etapa do funil e uma nota interna. Ela não escreve para o cliente. Também dá para pedir na hora pelo botão na ficha.</small></label>
+  <label>${condominio ? 'Quem é e o jeito de falar' : 'Sobre a empresa e o jeito de falar'}</label><textarea name="sobre" rows="3" maxlength="4000" ${dis}>${esc(ag.sobre)}</textarea>
+  <label>Regras extras <span class="muted">(opcional)</span></label><textarea name="instrucoes" rows="3" maxlength="4000" placeholder="${condominio ? 'Ex.: chame o morador pelo nome; em caso de barulho depois das 22h, passe para a portaria…' : 'Ex.: não fale de preço do Guilda, sempre ofereça uma call de 15 minutos…'}" ${dis}>${esc(ag.instrucoes)}</textarea>
+  ${condominio ? '' : `<label class="check"><input type="checkbox" name="organizar" value="1" ${ag.organizar ? 'checked' : ''} ${dis}> <b>Organizar as conversas da equipe</b> <small class="muted">30 minutos depois da última mensagem de uma conversa em que alguém da equipe respondeu, ${esc(agPrimeiro)} lê o chat e preenche a ficha, o valor, a etapa do funil e uma nota interna. Ela não escreve para o cliente. Também dá para pedir na hora pelo botão na ficha.</small></label>`}
   <h3 style="margin-top:14px">Custo da IA</h3>
   <div class="row" style="flex-wrap:wrap">
     <div class="grow"><label>Modelo para atender o cliente</label><select name="modeloAtender" ${dis}>${MODELOS.map((m) => `<option value="${m.id}" ${m.id === ag.modeloAtender ? 'selected' : ''}>${esc(m.nome)} · ${m.preco}</option>`).join('')}</select></div>
     <div class="grow"><label>Quanto pensa antes de responder</label><select name="esforco" ${dis}>${ESFORCOS.map((e) => `<option value="${e.id}" ${e.id === ag.esforco ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></div>
-    <div class="grow"><label>Modelo para organizar as fichas</label><select name="modeloOrganizar" ${dis}>${MODELOS.map((m) => `<option value="${m.id}" ${m.id === ag.modeloOrganizar ? 'selected' : ''}>${esc(m.nome)} · ${m.preco}</option>`).join('')}</select></div>
+    ${condominio ? '' : `<div class="grow"><label>Modelo para organizar as fichas</label><select name="modeloOrganizar" ${dis}>${MODELOS.map((m) => `<option value="${m.id}" ${m.id === ag.modeloOrganizar ? 'selected' : ''}>${esc(m.nome)} · ${m.preco}</option>`).join('')}</select></div>`}
   </div>
-  <small class="muted">Preço por milhão de tokens (entrada / saída). Organizar a ficha é uma tarefa simples: o Haiku dá conta e custa bem menos. O gasto aparece no card Créditos da IA, no Início.</small>
+  <small class="muted">Preço por milhão de tokens (entrada / saída).${condominio ? '' : ' Organizar a ficha é uma tarefa simples: o Haiku dá conta e custa bem menos.'} O gasto aparece no card Créditos da IA, no Início.</small>
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button></div>` : ''}
-  <p class="muted"><small>Ele assina como *${esc(agPrimeiro)}*, só responde com o que ${condominio ? 'o condomínio cadastrou' : 'está nos projetos, manda as imagens cadastradas'} e para de responder quando alguém da equipe escreve na conversa.</small></p>
+  <p class="muted"><small>Ele assina como *${esc(agPrimeiro)}*, só responde com o que ${condominio ? 'está em "O que o assistente sabe"' : 'está nos projetos, manda as imagens cadastradas'} e para de responder quando alguém da equipe escreve na conversa.</small></p>
 </form>`;
+
+    // O que o assistente do condomínio sabe, e a senha do Wi-Fi (que ele nunca vê: a Central manda só para morador confirmado).
+    const base = condominio ? await getBase() : undefined;
+    const baseCard = base
+      ? `<form method="post" action="/painel/bot/base" class="card">
+  <h2>${icon('info')} O que o assistente sabe</h2>
+  <p class="muted" style="margin-top:-6px"><small>Regras e informações oficiais do condomínio. O assistente só responde com o que está aqui; o resto ele passa para a equipe. Escreva frases simples, um assunto por linha.${base.conhecimento === null ? ' Este é o texto inicial, montado com o comunicado de reformas e o menu do bot.' : ''}</small></p>
+  <textarea name="conhecimento" rows="16" maxlength="20000" ${dis}>${esc(conhecimentoAtual(base))}</textarea>
+  <h3 style="margin-top:14px">Wi-Fi do condomínio</h3>
+  <p class="muted" style="margin-top:-6px"><small>A senha vai só para morador com apartamento confirmado (em Moradores ou na ficha da conversa), pelo botão do menu ou pedindo ao assistente. Ela não aparece nas conversas e o assistente não a conhece.</small></p>
+  <div class="row" style="flex-wrap:wrap">
+    <div class="grow"><label>Rede</label><input name="wifiRede" value="${esc(base.wifiRede)}" maxlength="60" ${dis}></div>
+    <div class="grow"><label>Senha ${base.wifiSenha ? '<span class="chip ok">cadastrada</span>' : '<span class="chip">vazia</span>'}</label><input name="wifiSenha" type="password" autocomplete="new-password" maxlength="100" placeholder="${base.wifiSenha ? 'Deixe vazio para manter a atual' : 'Senha da rede'}" ${dis}></div>
+  </div>
+  ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button>${base.conhecimento !== null ? `<button class="ghost" name="acao" value="padrao" data-confirm="Trocar o texto pelo inicial? O que foi escrito aqui se perde.">Voltar ao texto inicial</button>` : ''}</div>` : '<p class="muted">Só administradores podem alterar.</p>'}
+</form>`
+      : '';
 
     // No condomínio o menu do WhatsApp é o fluxo próprio do Typebot (bem maior que o editor simples daqui):
     // o painel não edita nem publica por cima dele.
@@ -77,7 +95,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
 <p class="muted" style="margin-top:-6px">Os botões do menu (regras, telefones, reservas, chamados…) são o fluxo do condomínio no Typebot. Quem toca num botão é respondido por ele; quem escreve livre fala com o assistente, se estiver ligado, ou com a equipe.</p>
 ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TYPEBOT_PUBLIC_ID)}.</small>` : ''}</div>`;
     if (condominio) {
-      const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${menuTypebot}</div>`;
+      const body = `<div class="wrap stack">${flash(req.query)}${agente}${baseCard}${status}${menuTypebot}</div>`;
       return render(req, reply, { title: 'Assistente', active: 'bot', body });
     }
     const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${err}
@@ -162,6 +180,25 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
     if (nome) await query("UPDATE usuarios SET nome = $1 WHERE papel = 'agente'", [nome]);
     const ok = b.acao === 'ligar' ? 'Agente ligado: as próximas mensagens de conversas sem dono são respondidas por ele.' : b.acao === 'desligar' ? 'Agente desligado.' : 'Agente salvo.';
     return back(reply, '/painel/bot', { ok });
+  });
+
+  app.post<{ Body: Record<string, string> }>('/painel/bot/base', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    if (!condominio) return back(reply, '/painel/bot', { erro: 'Só no modo condomínio.' });
+    const b = req.body ?? {};
+    const atual = await getBase();
+    if (b.acao === 'padrao') {
+      await saveBase({ ...atual, conhecimento: null });
+      return back(reply, '/painel/bot', { ok: 'O assistente voltou ao texto inicial.' });
+    }
+    const texto = String(b.conhecimento ?? '').replace(/\r\n/g, '\n').trim().slice(0, 20000);
+    const senha = String(b.wifiSenha ?? '').trim().slice(0, 100);
+    await saveBase({
+      conhecimento: b.conhecimento == null ? atual.conhecimento : texto === CONHECIMENTO_PADRAO.trim() ? null : texto,
+      wifiRede: String(b.wifiRede ?? atual.wifiRede).trim().slice(0, 60) || 'MAX BURITI',
+      wifiSenha: senha || atual.wifiSenha,
+    });
+    return back(reply, '/painel/bot', { ok: 'Salvo. O assistente já usa as informações novas.' });
   });
 
   app.post('/painel/bot/ativo', async (req, reply) => {

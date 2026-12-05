@@ -23,6 +23,11 @@ import { condominio } from './perfil.js';
 import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
 import { BOTAO_VAGA, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
+import { BOTAO_WIFI, enviarWifi } from './crm/assistente.js';
+import { typebotPadrao } from './crm/typebot.js';
+
+/** Morador pediu o menu escrevendo: o Typebot começa do início. */
+const PEDE_MENU = /^\s*(menu|menu principal|in[ií]cio|voltar ao in[ií]cio)\s*[.!]*\s*$/i;
 import { verifyMetaSignature } from './whatsapp/client.js';
 import { parseMessages, parseStatuses } from './whatsapp/webhook.js';
 
@@ -85,13 +90,23 @@ export async function processWebhook(
       // Botão "Vaga de Garagem": o mesmo, com o formulário de consulta de vaga.
       const botaoChamado = condominio && !!m.text && BOTAO_CHAMADO.test(m.text);
       const botaoVaga = condominio && !!m.text && BOTAO_VAGA.test(m.text);
+      const botaoWifi = condominio && !!m.text && BOTAO_WIFI.test(m.text);
       if (botaoChamado) await enviarFormularioChamado(lead);
       if (botaoVaga) await enviarFormularioVaga(lead);
       // Quem ainda não tem apartamento recebe o cadastro antes do menu (não bloqueia; lembra sem insistir).
       // Conversa com dono fica só com a equipe; quem tocou num botão de formulário não recebe dois formulários de uma vez.
-      if (condominio && !lead.responsavel_id && !botaoChamado && !botaoVaga && !(m.text && PALAVRAS_SAIR.test(m.text))) await talvezPedirCadastro(lead);
+      if (condominio && !lead.responsavel_id && !botaoChamado && !botaoVaga && !botaoWifi && !(m.text && PALAVRAS_SAIR.test(m.text))) await talvezPedirCadastro(lead);
+      // Botão "Wi-Fi do Condomínio": a Central responde, e a senha só vai para morador confirmado (o Typebot mandava para todos).
+      if (botaoWifi && !lead.responsavel_id) {
+        await enviarWifi(lead, { botaoMenu: true });
+        continue;
+      }
+      // No condomínio, toque em botão do menu (ou "menu" escrito) é do Typebot; texto livre é do assistente, se ligado.
+      if (condominio && lead.responsavel_id) continue; // conversa com dono: só a equipe responde
+      const doMenu = condominio && (m.type === 'interactive' || m.type === 'button' || botaoChamado || botaoVaga || (!!m.text && PEDE_MENU.test(m.text)));
+      if (condominio && m.text && PEDE_MENU.test(m.text)) await resetBotSession(lead.id);
       // Agente de IA ligado: ele atende as conversas sem dono. Senão, o Typebot (se ligado).
-      if (await agenteAtivo()) {
+      if (!doMenu && (await agenteAtivo())) {
         if (!lead.responsavel_id) void handleWithAgente(lead);
       } else if (await botAtivo()) {
         void handleWithTypebot(lead, m.text || `[${m.type}]`, typebotFetch);
@@ -134,6 +149,7 @@ const apiLead = z.object({
 
 export function buildServer(opts: { forward?: Parameters<typeof processWebhook>[4]; typebotFetch?: typeof fetch; emailFetch?: typeof fetch; agenteClient?: AgenteClient } = {}): FastifyInstance {
   if (opts.agenteClient) setAgenteClient(opts.agenteClient);
+  if (opts.typebotFetch) typebotPadrao.fetch = opts.typebotFetch;
   const app = Fastify({ logger: { level: config.NODE_ENV === 'test' ? 'silent' : 'info' }, trustProxy: true, bodyLimit: 5 * 1024 * 1024 });
 
   // Guarda o corpo cru: a assinatura da Meta é calculada sobre os bytes exatos (e repassada igual ao Make).

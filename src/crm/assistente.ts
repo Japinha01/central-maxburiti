@@ -1,0 +1,190 @@
+import { config } from '../config.js';
+import { one, query } from '../db.js';
+import * as wa from '../whatsapp/client.js';
+import { enviarAoMorador, nomeStatus } from './chamados.js';
+import { displayName, logActivity, type Lead } from './leads.js';
+import { enviarFormularioCadastro } from './moradores.js';
+import { notificar } from './push.js';
+import { getSetting, setSetting } from './settings.js';
+import { moradorConfirmado, nomeVinculo } from './unidades.js';
+
+/**
+ * Etapa 6 (modo condomínio): o que o assistente sabe do condomínio, a senha do Wi-Fi (só para morador confirmado)
+ * e os "Falar com…" do menu, que viram transferência para a equipe na mesma conversa.
+ */
+
+/**
+ * Base de conhecimento inicial, tirada do comunicado de reformas, do menu do bot atual e do book do empreendimento
+ * (docs/maxburiti/regras.md e condominio.md). A administração edita na tela Assistente. Sem telefones, sem senha do Wi-Fi
+ * e sem o link do portal FastBuilt do síndico (tem notas fiscais e laudos; falta o síndico confirmar).
+ */
+export const CONHECIMENTO_PADRAO = `REFORMAS E OBRAS (comunicado da administração aos condôminos)
+- Horário: só em horário comercial. Segunda a sexta, das 08h às 18h; sábados, das 08h às 12h. Domingos e feriados: não é permitido.
+- Materiais guardados na vaga de garagem: sobre pallets e cobertos com lona ou material parecido. Guardar de forma inadequada pode gerar notificação ao responsável.
+- Não precisa de ART/RRT: armários planejados, móveis, rebaixamento de teto sem mexer em pontos elétricos.
+- ART/RRT obrigatória (profissional habilitado): troca de pisos, modificação de bancadas, balcões em alvenaria, rebaixamento de teto com alteração de pontos elétricos ou com projeto de iluminação, alteração de pontos elétricos, alteração de pontos hidráulicos. A ART/RRT vai com os projetos para o e-mail residencialmaxburiti@gmail.com.
+- Proibido: quebrar, remover ou alterar paredes das unidades; quebrar parede para nicho embutido no banheiro. Só é permitido nicho de sobrepor.
+- Rede elétrica das unidades: chuveiro de até 7.500 W e ar-condicionado de até 9.000 BTUs. Acima disso precisa adequar a rede da unidade, e qualquer alteração desse tipo faz perder automaticamente a garantia elétrica do imóvel.
+- O regulamento completo de obras em PDF está no menu: Gestão e Serviços → Regras de Reformas/Obras.
+
+TAXAS, BOLETOS E RESERVAS
+- Tudo pelo app oficial Support (baixar e fazer cadastro ou login).
+- Boletos: no app, em Boletos. Prestação de contas: em Documentos.
+- Débitos abertos há mais de 45 dias: tratar com o setor de cobrança (passe para a equipe).
+- Reserva do salão de festas e da churrasqueira: só pelo app Support, em Reserva de Espaços (reservar ou cancelar).
+- Salão de festas: capacidade para 36 pessoas sentadas.
+
+CONCESSIONÁRIAS
+- Água: individualizada. Cada unidade paga só o que consome.
+- Energia (Equatorial): pedir a ligação com documento de identificação e o contrato de compra e venda ou de locação. Padrão bifásico. A ligação sai em até 5 dias úteis depois da aprovação.
+- Gás: depois de instalar o medidor, seguir o passo a passo em PDF para cadastrar a unidade. Há 3 fornecedores indicados; os contatos e o PDF estão no menu: Gestão e Serviços → Concessionárias → Serviço de Gás.
+
+PORTARIA E ACESSO
+- Portaria remota pelo app Advisor Portaria (Android e iOS). O passo a passo com imagens está no menu: Acesso e Garagem → Portaria Remota.
+- Vaga de garagem: o morador consulta a vaga do apartamento pelo formulário de vaga (ferramenta enviar_formulario, tipo vaga).
+- Garagem em três pavimentos: SS1 (subsolo), Térreo e PG1. Há 3 vagas de visitantes no térreo (1 PCD).
+
+CHAMADOS E ASSISTÊNCIA TÉCNICA
+- Problema em área comum (elevador, portão, iluminação, limpeza, piscina etc.): abrir chamado pelo formulário (ferramenta enviar_formulario, tipo chamado). O morador recebe um protocolo e é avisado aqui quando houver novidade.
+- Problema dentro do apartamento (garantia da obra): assistência técnica da construtora (Vega + Trinus), pelo portal do cliente ${config.CONDOMINIO_PORTAL_CONSTRUTORA}, com fotos ou vídeos e um relato detalhado. Também pode abrir o chamado pelo formulário, marcando "Minha unidade".
+
+O CONDOMÍNIO
+- ${config.CONDOMINIO_NOME}: Av. Francisco de Melo, Setor Vila Rosa, Goiânia (GO), em frente à 2ª etapa do Parque Cascavel.
+- 192 apartamentos: Torre A e Torre B, 12 andares, 8 apartamentos por andar.
+- Áreas comuns: piscina adulto, piscina infantil e deck molhado, espaço fitness com varanda, gourmet/snooker, sala de jogos, churrasqueiras, salão de festas, playground, ateliê kids, coworking, praça, bicicletários, minimercado 24 h e sala de delivery.
+- Wi-Fi das áreas comuns: rede "MAX BURITI". A senha só vai para morador com cadastro confirmado (ferramenta enviar_wifi).
+- Grupos do WhatsApp do condomínio (grupo aberto dos moradores e grupo oficial de avisos): os links estão no menu, em Comunicação e Suporte → Grupos do Condomínio.`;
+
+export interface BaseCondominio {
+  /** null = ainda usa o texto padrão (CONHECIMENTO_PADRAO). */
+  conhecimento: string | null;
+  wifiRede: string;
+  wifiSenha: string;
+}
+
+const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '' };
+
+export async function getBase(): Promise<BaseCondominio> {
+  return { ...BASE_VAZIA, ...(await getSetting<Partial<BaseCondominio>>('condominio_base', {})) };
+}
+
+export async function saveBase(b: BaseCondominio) {
+  await setSetting('condominio_base', b);
+}
+
+export const conhecimentoAtual = (b: BaseCondominio) => (b.conhecimento ?? CONHECIMENTO_PADRAO).trim();
+
+// ---------------------------------------------------------------- Wi-Fi
+
+/** Botão "Wi-Fi do Condomínio" do menu: a Central responde (o Typebot mandava a senha para qualquer número). */
+export const BOTAO_WIFI = /^\s*wi-?fi\s+do\s+condom[ií]nio\s*$/i;
+
+export type ResultadoWifi = 'enviada' | 'cadastro' | 'aguardando' | 'sem_senha';
+
+/**
+ * Manda a senha do Wi-Fi só para quem tem apartamento confirmado pela equipe.
+ * Quem não tem cadastro recebe o formulário; quem fez e está a confirmar fica sabendo que falta a administração.
+ * A senha não fica gravada na conversa (o painel e o assistente veem só "senha enviada").
+ */
+export async function enviarWifi(lead: Lead, opts: { botaoMenu?: boolean } = {}): Promise<ResultadoWifi> {
+  const l = (await one<Lead>('SELECT * FROM leads WHERE id = $1', [lead.id])) ?? lead;
+  const base = await getBase();
+  const enviar = async (corpo: string, registro = corpo) => {
+    if (opts.botaoMenu) await enviarAoMorador(l, `${registro}\n[opções: Voltar ao menu]`, () => wa.sendButtons(l.wa_id, corpo, ['Voltar ao menu']), { direcao: 'automacao', tipo: 'interactive' });
+    else await enviarAoMorador(l, registro, () => wa.sendText(l.wa_id, corpo), { direcao: 'automacao' });
+  };
+  if (moradorConfirmado(l)) {
+    if (!base.wifiSenha.trim()) {
+      await enviar('A senha do Wi-Fi ainda não foi cadastrada na Central. Fale com a administração por aqui mesmo.');
+      return 'sem_senha';
+    }
+    const rede = base.wifiRede.trim() || 'MAX BURITI';
+    await enviar(`📶 *Wi-Fi do condomínio*\n\n*Rede:* ${rede}\n*Senha:* ${base.wifiSenha.trim()}`, `📶 Wi-Fi do condomínio: rede ${rede}, senha enviada (só para morador confirmado).`);
+    await logActivity(l.id, 'wifi', 'Senha do Wi-Fi enviada');
+    return 'enviada';
+  }
+  if (l.unidade_id) {
+    await enviar('A senha do Wi-Fi é só para moradores com cadastro confirmado. O seu cadastro já chegou e está esperando a administração confirmar. Assim que confirmar, é só pedir de novo.');
+    return 'aguardando';
+  }
+  const corpo = 'A senha do Wi-Fi é só para moradores cadastrados. Faça seu cadastro (menos de 1 minuto); depois que a administração confirmar, é só pedir de novo.';
+  if (config.WA_FLOW_CADASTRO_ID) await enviarFormularioCadastro(l, corpo);
+  else await enviar('A senha do Wi-Fi é só para moradores cadastrados. Fale com a administração por aqui mesmo para fazer seu cadastro.');
+  return 'cadastro';
+}
+
+// ---------------------------------------------------------------- "Falar com…" do menu
+
+/** O Typebot manda o contato como texto JSON ({"type":"contact","name":"Sindico","phone":"…"}), que o Make virava vCard. */
+export function lerCartaoTypebot(texto: string): { nome: string } | null {
+  const t = texto.trim();
+  if (!t.startsWith('{') || !t.endsWith('}')) return null;
+  try {
+    const j = JSON.parse(t);
+    return j?.type === 'contact' ? { nome: String(j.name ?? '').trim().slice(0, 60) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nome do cartão do Typebot para o morador e para a equipe ("SubSindico" → "Subsíndico"). */
+export function nomeSetor(nome: string): string {
+  const n = nome.toLowerCase().replace(/[^a-zà-ú]/g, '');
+  const conhecidos: [RegExp, string][] = [
+    [/^subs[ií]ndico/, 'Subsíndico'],
+    [/^s[ií]ndico/, 'Síndico'],
+    [/^portariaremota/, 'Portaria remota'],
+    [/^portaria/, 'Portaria'],
+    [/^zelador/, 'Zelador'],
+    [/^jur[ií]dico/, 'Jurídico'],
+    [/^financeiro/, 'Financeiro'],
+    [/^administra/, 'Administração'],
+    [/^suport/, 'Responsável pelo app Support'],
+  ];
+  return conhecidos.find(([r]) => r.test(n))?.[1] ?? (nome.trim() || 'Equipe');
+}
+
+/**
+ * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:
+ * a conversa passa para a equipe, no mesmo número, e o bot e o assistente param de responder.
+ */
+export async function transferirPorMenu(lead: Lead, cartao: string) {
+  const setor = nomeSetor(cartao);
+  const t = `Certo! Já chamei a equipe (${setor}). Alguém responde por aqui mesmo, nesta conversa.`;
+  await enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
+  await query('UPDATE leads SET repasse_pausado = true, atualizado_em = now() WHERE id = $1', [lead.id]);
+  await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
+  const texto = `Pediu pelo menu para falar com: ${setor}`;
+  await logActivity(lead.id, 'transferencia', texto);
+  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' RETURNING usuario_id", [lead.id, texto]);
+  void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: rec.map((r) => r.usuario_id), titulo: `Na fila: ${displayName(lead)}`, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
+}
+
+// ---------------------------------------------------------------- contexto do morador para o assistente
+
+/** Ficha do morador para o assistente: apartamento, cadastro e chamados. Vai para a IA, nunca para o morador. */
+export async function contextoMorador(lead: Lead): Promise<string> {
+  const ap = lead.unidade_id ? await one<{ torre: string; numero: string; vaga: string | null }>('SELECT torre, numero, vaga FROM unidades WHERE id = $1', [lead.unidade_id]) : undefined;
+  const chamados = await query<{ protocolo: string; categoria: string; status: string; local: string | null; criado_em: Date }>(
+    'SELECT protocolo, categoria, status, local, criado_em FROM chamados WHERE lead_id = $1 ORDER BY id DESC LIMIT 5',
+    [lead.id],
+  );
+  const notas = await query<{ texto: string; autor: string | null }>(
+    `SELECT * FROM (SELECT m.id, m.texto, u.nome AS autor FROM mensagens m LEFT JOIN usuarios u ON u.id = m.usuario_id
+       WHERE m.lead_id = $1 AND m.direcao = 'nota' ORDER BY m.id DESC LIMIT 5) x ORDER BY id`,
+    [lead.id],
+  );
+  const data = (d: Date) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const cadastro = !ap ? 'sem cadastro (não informou o apartamento)' : moradorConfirmado(lead) ? 'confirmado pela administração' : 'feito pelo morador, esperando a administração confirmar';
+  const linhas = [
+    `Nome: ${lead.nome || '(vazio)'}${lead.nome_perfil ? ` (nome no WhatsApp: ${lead.nome_perfil})` : ''}`,
+    `Apartamento: ${ap ? `Torre ${ap.torre} · Apto ${ap.numero}${lead.vinculo ? ` (${nomeVinculo(lead.vinculo)})` : ''}` : '(não informado)'}`,
+    `Cadastro: ${cadastro}`,
+    chamados.length
+      ? `Chamados recentes:\n${chamados.map((c) => `- ${c.protocolo} · ${c.categoria}${c.local ? ` · ${c.local}` : ''} · ${nomeStatus(c.status)} · aberto em ${data(c.criado_em)}`).join('\n')}`
+      : 'Chamados: nenhum',
+    `Observações da equipe: ${lead.observacoes?.trim() || '(vazio)'}`,
+  ];
+  const ns = notas.map((n) => `- ${n.autor ?? 'equipe'}: ${n.texto?.trim()}`).join('\n');
+  return `${linhas.join('\n')}${ns ? `\nNotas internas recentes:\n${ns}` : ''}`;
+}
