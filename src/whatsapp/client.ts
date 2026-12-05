@@ -81,6 +81,29 @@ export function sendList(to: string, body: string, button: string, titles: strin
   });
 }
 
+/** Abre um WhatsApp Flow publicado (formulário). O flow_token volta na resposta (nfm_reply). */
+export function sendFlow(to: string, f: { flowId: string; token: string; corpo: string; botao: string; tela?: string }) {
+  return post({
+    to,
+    type: 'interactive',
+    interactive: {
+      type: 'flow',
+      body: { text: clip(f.corpo, 1024) },
+      action: {
+        name: 'flow',
+        parameters: {
+          flow_message_version: '3',
+          flow_id: f.flowId,
+          flow_token: f.token,
+          flow_cta: clip(f.botao, 20),
+          flow_action: 'navigate',
+          ...(f.tela ? { flow_action_payload: { screen: f.tela } } : {}),
+        },
+      },
+    },
+  });
+}
+
 /** Imagem por link público (ex.: imagem de um balão do Typebot). */
 export function sendImageUrl(to: string, link: string, caption?: string) {
   return post({ to, type: 'image', image: { link, ...(caption ? { caption } : {}) } });

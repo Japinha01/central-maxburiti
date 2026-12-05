@@ -1,3 +1,4 @@
+import { nomeStatus } from '../crm/chamados.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { condominio, marca, termo } from '../perfil.js';
 import { opcoesVinculo } from './condominio.js';
@@ -304,6 +305,9 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
         [lead.id],
       )
     : undefined;
+  const chamados = condominio
+    ? await query<{ id: number; categoria: string; status: string; protocolo: string }>('SELECT id, categoria, status, protocolo FROM chamados WHERE lead_id = $1 ORDER BY id DESC LIMIT 5', [lead.id])
+    : [];
   const botTxt = lead.repasse_pausado
     ? `${icon('pause')}<span class="grow">Bot pausado: atendimento humano.</span>`
     : `${icon('play')}<span class="grow">${botOn ? 'O bot está atendendo.' : 'Mensagens seguem para a automação.'}</span>`;
@@ -339,7 +343,13 @@ ${
   <select name="vinculo" style="width:auto" aria-label="Vínculo">${opcoesVinculo(ap?.vinculo ?? null)}</select>
   <button class="sec sm">Salvar</button>
 </form>
-${ap?.vaga ? `<p class="muted" style="margin:6px 0 0"><small>Vaga ${esc(ap.vaga)}</small></p>` : ''}`
+${ap?.vaga ? `<p class="muted" style="margin:6px 0 0"><small>Vaga ${esc(ap.vaga)}</small></p>` : ''}
+<div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Chamados</h3><a class="btn sec sm" href="/painel/chamados/novo?lead=${lead.id}">${icon('plus')}Novo</a></div>
+${
+  chamados.length
+    ? chamados.map((c) => `<a href="/painel/chamados/${c.id}" style="display:block;padding:4px 0"><b>${esc(c.categoria)}</b> <small class="muted">${esc(nomeStatus(c.status))} · ${esc(c.protocolo)}</small></a>`).join('')
+    : '<p class="muted" style="margin:6px 0 0"><small>Nenhum chamado.</small></p>'
+}`
       : ''
   }
 <div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Dados do ${termo.contato}</h3>${

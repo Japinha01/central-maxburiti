@@ -19,6 +19,8 @@ import { convitesAdminRoutes, convitePublicoRoutes } from './painel/convites.js'
 import { pwaRoutes } from './painel/pwa.js';
 import { transmissoesRoutes } from './painel/transmissoes.js';
 import { condominioRoutes } from './painel/condominio.js';
+import { condominio } from './perfil.js';
+import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, ehFormularioDeChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
 import { verifyMetaSignature } from './whatsapp/client.js';
 import { parseMessages, parseStatuses } from './whatsapp/webhook.js';
@@ -53,7 +55,14 @@ export async function processWebhook(
   let erro: string | null = null;
   try {
     for (const m of messages) {
+      // Formulário de chamado (WhatsApp Flow): vira chamado no painel; a conversa mostra o resumo.
+      const chamado = condominio && m.formulario && ehFormularioDeChamado(m.formulario) ? lerChamado(m.formulario) : undefined;
+      if (chamado) m.text = resumoChamado(chamado);
       const { lead, inserted } = await recordIncoming(m);
+      if (inserted && chamado) {
+        const c = await criarChamado({ ...chamado, leadId: lead.id, origem: 'whatsapp' });
+        await confirmarAoMorador(lead, c);
+      }
       // "SAIR": fica fora das próximas transmissões (a conversa segue normal).
       if (inserted && m.text && PALAVRAS_SAIR.test(m.text)) await registrarSaida(lead.id);
       // Reação não é resposta; o resto vai para o bot (se ligado e o lead não estiver pausado).
@@ -62,6 +71,10 @@ export async function processWebhook(
         void notificar({ tipo: 'mensagens', leadId: lead.id, titulo: displayName(l), corpo: m.text || `[${m.type}]`, url: `/painel/conversas?lead=${lead.id}`, agruparMs: 5 * 60_000 });
       }
       if (!inserted || lead.repasse_pausado || lead.nao_lead_em || m.type === 'reaction') continue;
+      // Formulários (chamado, vaga, cadastro) são respondidos pela Central, não pelo bot nem pela IA.
+      if (condominio && m.formulario) continue;
+      // Botão "Abrir Chamado" do menu: o formulário vai antes da resposta do bot ("toque em Abrir formulário acima").
+      if (condominio && m.text && BOTAO_CHAMADO.test(m.text)) await enviarFormularioChamado(lead);
       // Agente de IA ligado: ele atende as conversas sem dono. Senão, o Typebot (se ligado).
       if (await agenteAtivo()) {
         if (!lead.responsavel_id) void handleWithAgente(lead);

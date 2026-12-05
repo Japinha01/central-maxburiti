@@ -238,7 +238,10 @@ function condoCss() {
 .cham .ccol{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:120px}
 .cham .ccol h3{margin:2px 0 10px;display:flex;justify-content:space-between}
 .cham .cc{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;color:var(--ink);text-decoration:none!important}
-.cham .cc.alta{border-left:4px solid var(--danger)}
+.cham .cc.alta{border-left:4px solid var(--danger)}.urg{color:var(--danger)}
+.cdet{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}@media (max-width:860px){.cdet{grid-template-columns:1fr}}
+.tl{list-style:none;margin:0;padding:0}.tl li{padding:8px 0 8px 14px;border-left:2px solid var(--line);margin-left:4px;position:relative}.tl li::before{content:'';position:absolute;left:-6px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.chip.st-aberto{background:#fff1e8;color:#b8410f;border-color:#f6c9ad}.chip.st-andamento{background:var(--accent-soft);color:var(--accent);border-color:transparent}.chip.st-concluido{background:var(--accent);color:#fff;border-color:transparent}
 table.tab{width:100%;border-collapse:collapse}table.tab th,table.tab td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}table.tab th{font-size:12px;color:var(--muted);font-weight:600}
 @media (max-width:760px){.tabbar{overflow-x:auto;scrollbar-width:none}.tabbar::-webkit-scrollbar{display:none}.tabbar a{flex:1 0 72px}}
 `;

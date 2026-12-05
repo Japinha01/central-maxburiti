@@ -45,8 +45,19 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
    colunas Nome/Telefone/Vínculo opcionais ligam o morador). Botão para criar os 192 apartamentos sem vagas
    (`CONDOMINIO_TORRES`, `CONDOMINIO_ANDARES`, `CONDOMINIO_APTOS_POR_ANDAR`). Ligar contato ↔ apartamento pela ficha da
    conversa (campo Apartamento + vínculo) ou pela lista "Contatos sem apartamento" em Moradores. Regras em `src/crm/unidades.ts`.
-3. **Chamados**: receber o Flow de chamado, quadro por status, detalhe com histórico, mudar status
-   avisando o morador (template de utilidade `chamado_atualizado`), chamado de unidade → construtora.
+3. **Chamados** ✅ (regras em `src/crm/chamados.ts`, telas em `src/painel/condominio.ts`):
+   - Formulário do WhatsApp (`nfm_reply`) vira chamado: protocolo `AAMMDDHHmm` (horário de Brasília; `-2`, `-3` se repetir),
+     apartamento do formulário ou o já ligado ao morador, "Minha unidade" no local = área `unidade`. O morador recebe a confirmação
+     com o protocolo (e o link do portal da construtora quando é dentro do apartamento). Formulário não passa pelo bot nem pela IA.
+     `flow_token` começando com `vaga` ou `cadastro` fica para a etapa 4. A conversa mostra o resumo do chamado.
+   - Botão "Abrir Chamado" do menu: com `WA_FLOW_CHAMADO_ID`, a Central manda o formulário antes da resposta do Typebot.
+   - Quadro → detalhe (`/painel/chamados/:id`): dados, histórico, situação com recado e "Avisar o morador", responsável
+     (equipe ou alguém de fora), nota interna, "Enviar para a construtora" (chamado de unidade). "Novo chamado" pela equipe,
+     também a partir da ficha da conversa, que lista os chamados do morador.
+   - Aviso ao morador: texto dentro das 24h; fora delas, template de utilidade `CHAMADO_TEMPLATE` (padrão `chamado_atualizado`,
+     variáveis {{1}} protocolo, {{2}} assunto, {{3}} situação), que **precisa ser criado e aprovado na Meta** antes da virada.
+   - Falta para a virada: o ID do Flow "Abrir Chamado" (o Flow atual pode ser reaproveitado; os nomes dos campos e das opções são lidos
+     de forma tolerante) e o template aprovado. O e-mail para a administração que o Make manda hoje é substituído pelo painel.
 4. **Vaga pelo WhatsApp**: Flow de vaga consulta `unidades` (substitui o Apps Script).
    **Cadastro na primeira conversa** (decidido com o Japa em 05/12/2026): Flow curto (nome, apartamento por torre/andar/final,
    vínculo) só para quem ainda não tem apartamento; não bloqueia o atendimento (o menu vem logo depois; quem pular é lembrado

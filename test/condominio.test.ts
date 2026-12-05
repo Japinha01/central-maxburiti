@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // Liga o modo condomínio antes de carregar o config (o vitest.config.ts usa PERFIL=crm para o resto).
 vi.hoisted(() => {
   process.env.PERFIL = 'condominio';
+  process.env.WA_FLOW_CHAMADO_ID = '1234567890';
 });
 
 import { pool, query, one } from '../src/db.js';
@@ -245,5 +246,144 @@ describe('planilha de vagas e moradores', () => {
     expect((await one<{ n: number }>('SELECT count(*)::int AS n FROM unidades'))!.n).toBe(192);
     expect(await one("SELECT vaga FROM unidades WHERE torre = 'A' AND numero = '302'")).toEqual({ vaga: '42' });
     expect(await one("SELECT count(*)::int AS n FROM unidades WHERE numero IN ('101', '1208', '1201', '108')")).toEqual({ n: 8 });
+  });
+});
+
+// ---- Etapa 3: chamados ----
+import { processWebhook } from '../src/server.js';
+import { lerChamado, lerOpcao, protocoloDe, textoAviso } from '../src/crm/chamados.js';
+
+const flowFetch = (async () => new Response('ok')) as unknown as typeof fetch;
+let typebotChamadas = 0;
+const typebotFetch = (async () => {
+  typebotChamadas++;
+  return new Response(JSON.stringify({ sessionId: 's1', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: 'Toque em Abrir formulário acima.' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar ao Menu' }] } }), { status: 200 });
+}) as unknown as typeof fetch;
+
+async function receber(from: string, message: Record<string, unknown>) {
+  const body = { entry: [{ changes: [{ value: { contacts: [{ wa_id: from, profile: { name: 'Carla' } }], messages: [{ id: `wamid.${Math.random().toString(36).slice(2)}`, from, timestamp: String(Math.floor(Date.now() / 1000)), ...message }] } }] }] };
+  const ev = await one<{ id: number }>('INSERT INTO eventos_webhook (payload) VALUES ($1) RETURNING id', [JSON.stringify(body)]);
+  await processWebhook(ev!.id, body, Buffer.from(JSON.stringify(body)), undefined, { fetchImpl: flowFetch, retryDelaysMs: [] }, typebotFetch);
+}
+const formulario = (dados: Record<string, unknown>) => ({
+  type: 'interactive',
+  interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: JSON.stringify(dados) } },
+});
+const saidas = (wa: string) =>
+  query<{ texto: string; tipo: string; direcao: string }>("SELECT m.texto, m.tipo, m.direcao FROM mensagens m JOIN leads l ON l.id = m.lead_id WHERE l.wa_id = $1 AND m.direcao <> 'entrada' ORDER BY m.id", [wa]);
+
+describe('chamados', () => {
+  it('entende as opções do formulário e gera o protocolo no horário de Brasília', () => {
+    expect(lerOpcao('2_Hidraulica', ['Elétrica', 'Hidráulica'])).toBe('Hidráulica');
+    expect(lerOpcao('portao_portaria', ['Portão/portaria'])).toBe('Portão/portaria');
+    expect(lerOpcao('minha_unidade')).toBe('Minha unidade');
+    expect(protocoloDe(new Date('2026-12-05T13:07:00Z'))).toBe('2612051007');
+    const c = lerChamado({ token: 'chamado', dados: { categoria: 'Infiltração', local: 'Minha unidade', unidade: 'B 101', descricao: 'Mancha no teto', urgencia: '3_Alta', nome: 'Carla' } });
+    expect(c).toMatchObject({ categoria: 'Infiltração', area: 'unidade', urgencia: 'alta', unidade: 'B 101' });
+    expect(textoAviso({ protocolo: '1', categoria: 'Elevador' }, 'concluido')).toContain('foi concluído');
+  });
+
+  it('formulário do WhatsApp vira chamado, com confirmação ao morador e sem passar pelo bot', async () => {
+    typebotChamadas = 0;
+    await receber('5562955554444', formulario({ flow_token: 'unused', categoria: '0_Eletrica', local: 'Hall da Torre A', unidade: 'A 302', descricao: 'Lâmpada queimada', urgencia: 'media', nome: 'Carla Dias' }));
+    const c = await one<{ id: number; protocolo: string; categoria: string; area: string; status: string; apto: string; origem: string }>(
+      "SELECT c.id, c.protocolo, c.categoria, c.area, c.status, u.torre || ' ' || u.numero AS apto, c.origem FROM chamados c JOIN leads l ON l.id = c.lead_id LEFT JOIN unidades u ON u.id = c.unidade_id WHERE l.wa_id = '5562955554444'",
+    );
+    expect(c).toMatchObject({ categoria: 'Elétrica', area: 'comum', status: 'aberto', apto: 'A 302', origem: 'whatsapp' });
+    expect(c!.protocolo).toMatch(/^\d{10}(-\d+)?$/);
+    const entrada = await one<{ texto: string }>("SELECT m.texto FROM mensagens m JOIN leads l ON l.id = m.lead_id WHERE l.wa_id = '5562955554444' AND m.direcao = 'entrada'");
+    expect(entrada!.texto).toContain('📝 Chamado: Elétrica · Hall da Torre A');
+    const out = await saidas('5562955554444');
+    expect(out).toHaveLength(1);
+    expect(out[0].texto).toContain(`*Protocolo:* ${c!.protocolo}`);
+    expect(out[0].texto).not.toContain('vegatrinus');
+    expect(typebotChamadas).toBe(0);
+    expect((await one('SELECT tipo, texto FROM chamado_eventos WHERE chamado_id = $1', [c!.id]))).toEqual({ tipo: 'aberto', texto: 'Aberto pelo morador no WhatsApp' });
+    const quadro = await get('/painel/chamados');
+    expect(quadro.body).toContain(`/painel/chamados/${c!.id}`);
+  });
+
+  it('chamado dentro do apartamento manda o portal da construtora; formulário de vaga não vira chamado', async () => {
+    await receber('5562933332222', formulario({ categoria: 'Infiltração', local: 'Minha unidade', descricao: 'Mancha', urgencia: 'alta' }));
+    expect((await saidas('5562933332222'))[0].texto).toContain('https://vegatrinus.cvcrm.com.br/cliente/');
+    expect(await one("SELECT area, urgencia FROM chamados WHERE descricao = 'Mancha'")).toEqual({ area: 'unidade', urgencia: 'alta' });
+    const antes = (await one<{ n: number }>('SELECT count(*)::int AS n FROM chamados'))!.n;
+    typebotChamadas = 0;
+    await receber('5562933332222', formulario({ flow_token: 'vaga-5562933332222', torre: 'A', apto: '302' }));
+    expect((await one<{ n: number }>('SELECT count(*)::int AS n FROM chamados'))!.n).toBe(antes);
+    expect(typebotChamadas).toBe(0);
+  });
+
+  it('botão "Abrir Chamado" manda o formulário antes da resposta do bot', async () => {
+    typebotChamadas = 0;
+    await receber('5562922221111', { type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'op0', title: 'Abrir Chamado' } } });
+    await vi.waitFor(async () => expect((await saidas('5562922221111')).length).toBe(2));
+    const out = await saidas('5562922221111');
+    expect(out[0]).toMatchObject({ tipo: 'interactive', direcao: 'automacao' });
+    expect(out[0].texto).toContain('[formulário: Abrir formulário]');
+    expect(out[1].texto).toContain('Toque em Abrir formulário');
+    expect(typebotChamadas).toBe(1);
+  });
+
+  it('detalhe: muda a situação avisando o morador, por texto na janela e por template fora dela', async () => {
+    const c = await one<{ id: number; protocolo: string; lead_id: number }>("SELECT c.id, c.protocolo, c.lead_id FROM chamados c JOIN leads l ON l.id = c.lead_id WHERE l.wa_id = '5562955554444'");
+    let pag = await get(`/painel/chamados/${c!.id}`);
+    expect(pag.statusCode).toBe(200);
+    for (const t of ['Elétrica', 'Carla Dias', 'A 302', 'Hall da Torre A', 'Lâmpada queimada', 'Aberto pelo morador no WhatsApp', 'Avisar o morador no WhatsApp']) expect(pag.body).toContain(t);
+    expect(pag.body).not.toContain('Enviar para a construtora');
+
+    let res = await app.inject({ method: 'POST', url: `/painel/chamados/${c!.id}/status`, headers, payload: 'status=andamento&avisar=1&recado=O+eletricista+vem+amanh%C3%A3' });
+    expect(msg(res)).toContain('Agora: Em andamento. Morador avisado no WhatsApp.');
+    let out = await saidas('5562955554444');
+    expect(out.at(-1)).toMatchObject({ tipo: 'text', direcao: 'saida' });
+    expect(out.at(-1)!.texto).toBe(`Seu chamado *${c!.protocolo}* (Elétrica) está em andamento: a equipe já está cuidando.\n\nO eletricista vem amanhã`);
+    expect(await one('SELECT tipo, texto, avisou_morador FROM chamado_eventos WHERE chamado_id = $1 ORDER BY id DESC LIMIT 1', [c!.id])).toEqual({
+      tipo: 'status', texto: 'Aberto → Em andamento · Recado: O eletricista vem amanhã', avisou_morador: true,
+    });
+
+    await query("UPDATE leads SET ultima_entrada_em = now() - interval '3 days' WHERE id = $1", [c!.lead_id]);
+    res = await app.inject({ method: 'POST', url: `/painel/chamados/${c!.id}/status`, headers, payload: 'status=concluido&avisar=1' });
+    expect(msg(res)).toContain('Morador avisado');
+    out = await saidas('5562955554444');
+    expect(out.at(-1)!.tipo).toBe('template');
+    expect(out.at(-1)!.texto).toContain('[template chamado_atualizado]');
+    expect((await one<{ concluido_em: Date | null }>('SELECT concluido_em FROM chamados WHERE id = $1', [c!.id]))!.concluido_em).not.toBeNull();
+
+    res = await app.inject({ method: 'POST', url: `/painel/chamados/${c!.id}/status`, headers, payload: 'status=concluido' });
+    expect(msg(res)).toContain('Nada mudou');
+    res = await app.inject({ method: 'POST', url: `/painel/chamados/${c!.id}/status`, headers, payload: 'status=andamento' });
+    expect(msg(res)).toBe(`/painel/chamados/${c!.id}?ok=Agora: Em andamento.`);
+    expect((await one<{ concluido_em: Date | null }>('SELECT concluido_em FROM chamados WHERE id = $1', [c!.id]))!.concluido_em).toBeNull();
+    pag = await get(`/painel/chamados/${c!.id}`);
+    expect(pag.body).toContain('✓ morador avisado');
+  });
+
+  it('responsável, nota interna, construtora e chamado aberto pela equipe', async () => {
+    const unid = await one<{ id: number }>("SELECT id FROM chamados WHERE descricao = 'Mancha'");
+    let pag = await get(`/painel/chamados/${unid!.id}`);
+    expect(pag.body).toContain('Enviar para a construtora');
+    let res = await app.inject({ method: 'POST', url: `/painel/chamados/${unid!.id}/status`, headers, payload: 'status=construtora' });
+    expect(await one('SELECT status, responsavel_externo FROM chamados WHERE id = $1', [unid!.id])).toEqual({ status: 'construtora', responsavel_externo: 'Construtora' });
+
+    const admin = await one<{ id: number }>("SELECT id FROM usuarios WHERE usuario = 'admin'");
+    res = await app.inject({ method: 'POST', url: `/painel/chamados/${unid!.id}/responsavel`, headers, payload: `usuario=${admin!.id}&externo=` });
+    expect(msg(res)).toContain('Responsável salvo');
+    expect(await one('SELECT responsavel_id, responsavel_externo FROM chamados WHERE id = $1', [unid!.id])).toEqual({ responsavel_id: admin!.id, responsavel_externo: null });
+    res = await app.inject({ method: 'POST', url: `/painel/chamados/${unid!.id}/nota`, headers, payload: 'texto=Liguei+para+a+construtora' });
+    expect(msg(res)).toContain('Nota salva');
+    pag = await get(`/painel/chamados/${unid!.id}`);
+    for (const t of ['Liguei para a construtora', 'nota interna', 'Responsável: ']) expect(pag.body).toContain(t);
+
+    const lead = await one<{ id: number }>("SELECT id FROM leads WHERE wa_id = '5562911112222'");
+    expect((await get(`/painel/chamados/novo?lead=${lead!.id}`)).body).toContain('value="A 302"');
+    res = await app.inject({ method: 'POST', url: '/painel/chamados', headers, payload: `lead=${lead!.id}&categoria=Elevador&local=Elevador+social&unidade=A+302&descricao=Parado+no+5%C2%BA&urgencia=alta` });
+    expect(res.headers.location).toMatch(/^\/painel\/chamados\/\d+\?ok=/);
+    expect(await one("SELECT origem, urgencia, area, lead_id FROM chamados WHERE descricao = 'Parado no 5º'")).toEqual({ origem: 'painel', urgencia: 'alta', area: 'comum', lead_id: lead!.id });
+    const conv = await get(`/painel/conversas?lead=${lead!.id}`);
+    expect(conv.body).toContain('<b>Elevador</b> <small class="muted">Aberto');
+    expect(conv.body).toContain(`/painel/chamados/novo?lead=${lead!.id}`);
+    res = await app.inject({ method: 'POST', url: '/painel/chamados', headers, payload: 'categoria=Elevador&descricao=' });
+    expect(msg(res)).toContain('Conte o que aconteceu');
+    expect((await get('/painel/chamados/99999')).statusCode).toBe(404);
   });
 });

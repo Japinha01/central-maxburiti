@@ -34,6 +34,13 @@ const schema = z.object({
   CONDOMINIO_ANDARES: z.coerce.number().int().min(1).max(60).default(12),
   CONDOMINIO_APTOS_POR_ANDAR: z.coerce.number().int().min(1).max(99).default(8),
 
+  // Chamados (etapa 3). ID do WhatsApp Flow "Abrir Chamado": com ele, o botão do menu manda o formulário (vazio = só o Make manda).
+  WA_FLOW_CHAMADO_ID: optional,
+  // Template de utilidade para avisar o morador fora da janela de 24h: {{1}} protocolo, {{2}} categoria, {{3}} novo status.
+  CHAMADO_TEMPLATE: z.string().default('chamado_atualizado'),
+  // Portal de assistência técnica da construtora (problema dentro do apartamento).
+  CONDOMINIO_PORTAL_CONSTRUTORA: z.string().default('https://vegatrinus.cvcrm.com.br/cliente/'),
+
   DATABASE_URL: z.string().default('postgres://crm:crm@localhost:5432/crm'),
 
   WA_PHONE_NUMBER_ID: optional,

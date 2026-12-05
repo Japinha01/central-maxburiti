@@ -14,6 +14,28 @@ export interface IncomingMessage {
   contatos?: Cartao[];
   /** Veio de um anúncio "Clique para WhatsApp" (Instagram/Facebook). */
   anuncio?: { titulo?: string };
+  /** Resposta de formulário (WhatsApp Flow, interactive.type = nfm_reply): token e campos preenchidos. */
+  formulario?: Formulario;
+}
+
+export interface Formulario {
+  token: string;
+  dados: Record<string, unknown>;
+}
+
+/** Lê o response_json do Flow (vem como texto JSON). flow_token separa chamado, vaga e cadastro. */
+export function lerFormulario(nfm: any): Formulario | undefined {
+  let dados: any = nfm?.response_json;
+  if (typeof dados === 'string') {
+    try {
+      dados = JSON.parse(dados);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return undefined;
+  const { flow_token, ...resto } = dados;
+  return { token: typeof flow_token === 'string' ? flow_token.slice(0, 200) : '', dados: resto };
 }
 
 export interface Cartao {
@@ -48,7 +70,7 @@ export interface StatusUpdate {
 
 const MEDIA = ['image', 'video', 'audio', 'voice', 'document', 'sticker'];
 
-function describe(m: any): { text?: string; mediaId?: string; mediaMime?: string; mediaName?: string; contatos?: Cartao[] } {
+function describe(m: any): { text?: string; mediaId?: string; mediaMime?: string; mediaName?: string; contatos?: Cartao[]; formulario?: Formulario } {
   switch (m.type) {
     case 'text':
       return { text: m.text?.body };
@@ -58,7 +80,10 @@ function describe(m: any): { text?: string; mediaId?: string; mediaMime?: string
       const i = m.interactive ?? {};
       if (i.type === 'button_reply') return { text: i.button_reply?.title };
       if (i.type === 'list_reply') return { text: i.list_reply?.title };
-      if (i.type === 'nfm_reply') return { text: '[resposta de formulário]' };
+      if (i.type === 'nfm_reply') {
+        const formulario = lerFormulario(i.nfm_reply);
+        return { text: '[resposta de formulário]', ...(formulario ? { formulario } : {}) };
+      }
       return { text: '[interação]' };
     }
     case 'location': {
