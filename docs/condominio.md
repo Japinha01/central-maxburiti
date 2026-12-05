@@ -48,6 +48,11 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
 3. **Chamados**: receber o Flow de chamado, quadro por status, detalhe com histórico, mudar status
    avisando o morador (template de utilidade `chamado_atualizado`), chamado de unidade → construtora.
 4. **Vaga pelo WhatsApp**: Flow de vaga consulta `unidades` (substitui o Apps Script).
+   **Cadastro na primeira conversa** (decidido com o Japa em 05/12/2026): Flow curto (nome, apartamento por torre/andar/final,
+   vínculo) só para quem ainda não tem apartamento; não bloqueia o atendimento (o menu vem logo depois; quem pular é lembrado
+   numa conversa futura, sem insistir a cada mensagem); confere o apartamento em `unidades`. O cadastro fica **não confirmado**
+   até a equipe confirmar em Moradores (precisa de migração nova, ex.: `leads.unidade_confirmada_em`); informação sensível
+   (senha do Wi-Fi, etapa 6) só para confirmados.
 5. **Avisos**: transmissões com público por torre; importar os ~85 telefones do Data Store do Make.
 6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
    manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
