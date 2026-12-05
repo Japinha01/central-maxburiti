@@ -71,8 +71,8 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      (`leads.unidade_confirmada_em` vazio). A equipe confirma em Moradores ("Cadastros para confirmar") ou na ficha da conversa.
      Ligar pelo painel ou pela planilha já conta como confirmado; quem já estava ligado antes da migração 018 ficou confirmado.
      `moradorConfirmado()` (em `src/crm/unidades.ts`) é o que a etapa 6 usa para a informação sensível (senha do Wi-Fi).
-   - Falta para a virada: criar e publicar na Meta o Flow de cadastro a partir do modelo e colocar o ID em `WA_FLOW_CADASTRO_ID`;
-     `WA_FLOW_VAGA_ID` = 4161321144174425 (Flow "Vaga de garagem" já publicado).
+   - Para a virada, no `.env`: `WA_FLOW_VAGA_ID=4161321144174425` (Flow "Vaga de garagem") e
+     `WA_FLOW_CADASTRO_ID=1891364865375913` (Flow "Cadastro de morador", criado a partir do modelo em 05/12/2026).
 5. **Avisos**: transmissões com público por torre; importar os ~85 telefones do Data Store do Make.
 6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
    manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
