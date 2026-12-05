@@ -4,6 +4,7 @@ import { condominio } from '../perfil.js';
 import { formatPhone } from '../crm/leads.js';
 import { back, int, render, requireAdmin } from './common.js';
 import { lerPlanilha } from '../crm/planilha.js';
+import { importarTelefones } from '../crm/moradores.js';
 import { confirmarCadastro, gerarUnidades, importarVagas, nomeVinculo, unidadePorTexto, vincularMorador, VINCULOS } from '../crm/unidades.js';
 import { podeVerLead } from './routes.js';
 import { esc, flash, hora, icon } from './ui.js';
@@ -314,6 +315,15 @@ Os apartamentos da planilha são atualizados; nenhum é apagado.</small></p>
 ${unidades.length ? '' : `<form method="post" action="/painel/moradores/gerar" style="margin-top:10px"><button class="sec sm">Criar só a lista de apartamentos, sem vagas</button></form>`}
 </details>`
       : '';
+    const telefones = admin
+      ? `<details class="card" id="importar-telefones"><summary><b>${icon('download')} Importar telefones</b></summary>
+<p class="muted"><small>Cole os números, um por linha, com DDD (pode colar o export do bot antigo do jeito que veio). Eles entram na lista de contatos
+para receber avisos e aparecem em <b>Contatos sem apartamento</b>. Ninguém recebe mensagem agora, e quem já está na lista não muda.</small></p>
+<form method="post" action="/painel/moradores/telefones" class="stack" style="gap:8px" data-wait="Importando…">
+<textarea name="telefones" rows="6" required placeholder="(62) 99999-8888&#10;5562988887777"></textarea>
+<div class="row" style="justify-content:flex-end"><button>Importar telefones</button></div></form>
+</details>`
+      : '';
     const body = `<div class="wrap stack">
 <div><h1>Moradores</h1><p class="muted" style="margin:4px 0 0">Apartamentos, vagas de garagem e quem fala pelo WhatsApp.</p></div>
 ${flash(req.query)}
@@ -331,6 +341,7 @@ ${
 }
 </div>
 ${importar}
+${telefones}
 </div>`;
     return render(req, reply, { title: 'Moradores', active: 'moradores', body });
   });
@@ -360,6 +371,16 @@ ${importar}
     } catch (err) {
       return back(reply, '/painel/moradores', { erro: `Planilha não importada: ${(err as Error).message}` });
     }
+  });
+
+  app.post<{ Body: Record<string, string> }>('/painel/moradores/telefones', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    if (!requireAdmin(req, reply)) return;
+    const r = await importarTelefones(String(req.body?.telefones ?? '').slice(0, 200_000), req.usuario!.id);
+    if (!r.novos && !r.existentes) return back(reply, '/painel/moradores', { erro: 'Nenhum telefone encontrado. Cole um número por linha, com DDD.' });
+    let msg = `${r.novos} contato(s) novo(s)${r.existentes ? `, ${r.existentes} já estava(m) na lista` : ''}.`;
+    if (r.invalidos.length) msg += ` ${r.invalidos.length} não parece(m) telefone: ${r.invalidos.slice(0, 5).join(', ')}${r.invalidos.length > 5 ? '…' : ''}.`;
+    return back(reply, '/painel/moradores', { ok: msg });
   });
 
   app.post('/painel/moradores/gerar', async (req, reply) => {

@@ -535,3 +535,103 @@ describe('cadastro do morador', () => {
     expect((await one<{ c: Date | null }>('SELECT unidade_confirmada_em AS c FROM leads WHERE id = $1', [lead!.id]))!.c).not.toBeNull();
   });
 });
+
+// ---- Etapa 5: avisos por torre e lista de telefones ----
+import { importarTelefones, telefoneDaLista } from '../src/crm/moradores.js';
+import { contarPublico, descreverPublico } from '../src/crm/transmissoes.js';
+
+describe('etapa 5: avisos', () => {
+  it('lê telefones como a Meta grava, inclusive os de fora do Brasil', () => {
+    expect(telefoneDaLista('(62) 99999-0001')).toBe('5562999990001');
+    expect(telefoneDaLista('6288880001')).toBe('556288880001');
+    expect(telefoneDaLista('556288880001')).toBe('556288880001');
+    expect(telefoneDaLista('5562999990001')).toBe('5562999990001');
+    expect(telefoneDaLista('+1 201 000 0001')).toBe('12010000001');
+    expect(telefoneDaLista('12010000001')).toBe('12010000001'); // EUA, 11 dígitos sem 9 depois do "DDD"
+    expect(telefoneDaLista('34600000001')).toBe('34600000001'); // Espanha
+    expect(telefoneDaLista('Empty')).toBeNull();
+    expect(telefoneDaLista('123')).toBeNull();
+  });
+
+  it('importa a lista colada (formato do export do Make) sem mandar mensagem e sem duplicar', async () => {
+    const make = [
+      '556200000001', 'Empty', '556200000001', 'Empty', '',
+      '556200000002', 'abc1def2ghi3jkl4', '556200000002', '3', '',
+      '34600000009', 'Empty', '34600000009', 'Empty', '',
+      '12345678', // curto demais para ser telefone
+    ].join('\n');
+    const res = await app.inject({ method: 'POST', url: '/painel/moradores/telefones', headers, payload: `telefones=${encodeURIComponent(make)}` });
+    const msg = decodeURIComponent(String(res.headers.location));
+    expect(msg).toContain('3 contato(s) novo(s)');
+    expect(msg).toContain('1 não parece(m) telefone');
+    const l = await one<{ origem: string; ultima_msg_em: Date | null }>("SELECT origem, ultima_msg_em FROM leads WHERE wa_id = '556200000002'");
+    expect(l).toEqual({ origem: 'Lista de telefones (bot antigo)', ultima_msg_em: null });
+    expect(await one("SELECT count(*)::int AS n FROM mensagens m JOIN leads l ON l.id = m.lead_id WHERE l.wa_id LIKE '5562000000%'")).toEqual({ n: 0 });
+
+    const r = await importarTelefones('556200000001\n(62) 99999-0003');
+    expect(r).toEqual({ novos: 1, existentes: 1, invalidos: [] });
+
+    // Não enche Conversas de conversas vazias; aparece na busca e em "Contatos sem apartamento".
+    expect((await get('/painel/conversas')).body).not.toContain('(62) 0000-0002');
+    expect((await get('/painel/conversas?q=556200000002')).body).toContain('(62) 0000-0002');
+    expect((await get('/painel/moradores')).body).toContain('(62) 0000-0002');
+    expect((await get('/painel/moradores')).body).toContain('Importar telefones');
+  });
+
+  it('público do aviso por torre, vínculo e cadastro', async () => {
+    const c = await one<{ id: number }>("INSERT INTO unidades (torre, numero) VALUES ('C', '101') RETURNING id");
+    const d = await one<{ id: number }>("INSERT INTO unidades (torre, numero) VALUES ('C', '102') RETURNING id");
+    await query("INSERT INTO leads (wa_id, unidade_id, vinculo, unidade_confirmada_em) VALUES ('5562777770001', $1, 'proprietario', now())", [c!.id]);
+    await query("INSERT INTO leads (wa_id, unidade_id, vinculo) VALUES ('5562777770002', $1, 'inquilino')", [d!.id]);
+    await query("INSERT INTO leads (wa_id, unidade_id, vinculo, optout_em) VALUES ('5562777770003', $1, 'inquilino', now())", [d!.id]);
+    expect(await contarPublico({ torre: 'C' })).toEqual({ total: 2, sairam: 1 });
+    expect((await contarPublico({ torre: 'C', vinculo: 'inquilino' })).total).toBe(1);
+    expect((await contarPublico({ torre: 'C', cadastro: 'confirmado' })).total).toBe(1);
+    const todos = (await contarPublico({})).total;
+    const sem = (await contarPublico({ cadastro: 'sem' })).total;
+    const com = (await contarPublico({ cadastro: 'com' })).total;
+    expect(sem + com).toBe(todos);
+    expect(sem).toBeGreaterThanOrEqual(4); // os importados da lista entram no aviso
+    expect(descreverPublico({ torre: 'C', vinculo: 'proprietario', cadastro: 'confirmado' })).toBe('Torre C · proprietários · com apartamento confirmado');
+    expect(descreverPublico({})).toBe('Todos');
+  });
+});
+
+import { config } from '../src/config.js';
+import { limparCacheTemplates } from '../src/whatsapp/client.js';
+
+describe('etapa 5: aviso para uma torre', () => {
+  it('filtra por torre na tela, envia só para ela e mostra para quem foi', async () => {
+    const enviados: { to: string }[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/message_templates')) {
+        return new Response(JSON.stringify({ data: [{ id: '1', name: 'aviso_geral', language: 'pt_BR', status: 'APPROVED', category: 'UTILITY', components: [{ type: 'BODY', text: 'Aviso do condomínio: {{1}}' }] }] }), { status: 200 });
+      }
+      enviados.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ messages: [{ id: `wamid.av${enviados.length}` }] }), { status: 200 });
+    });
+    const antes = { waba: config.WA_WABA_ID, token: config.WA_ACCESS_TOKEN, phone: config.WA_PHONE_NUMBER_ID };
+    Object.assign(config, { WA_WABA_ID: '999', WA_ACCESS_TOKEN: 'tok', WA_PHONE_NUMBER_ID: '123' });
+    limparCacheTemplates();
+    try {
+      let res = await get('/painel/transmissoes?torre=C');
+      expect(res.body).toContain('Todas as torres');
+      expect(res.body).toContain('<option value="C" selected>Torre C</option>');
+      expect(res.body).toContain('<b>2</b> morador(es)');
+      expect(res.body).toContain('<input type="hidden" name="torre" value="C">');
+      expect(res.body).not.toContain('Qualquer etiqueta');
+      res = await app.inject({ method: 'POST', url: '/painel/transmissoes', headers, payload: 'torre=C&nome=Faxina+da+Torre+C&template=aviso_geral%7Cpt_BR&p1=faxina+da+garagem+amanh%C3%A3' });
+      const tx = await one<{ id: number }>('SELECT id FROM transmissoes ORDER BY id DESC LIMIT 1');
+      expect(res.headers.location).toContain(`/painel/transmissoes/${tx!.id}`);
+      await vi.waitFor(async () => expect((await one<{ status: string }>('SELECT status FROM transmissoes WHERE id = $1', [tx!.id]))!.status).toBe('concluida'));
+      expect(enviados.map((e) => e.to).sort()).toEqual(['5562777770001', '5562777770002']);
+      res = await get(`/painel/transmissoes/${tx!.id}`);
+      expect(res.body).toContain('Para: Torre C');
+    } finally {
+      Object.assign(config, { WA_WABA_ID: antes.waba, WA_ACCESS_TOKEN: antes.token, WA_PHONE_NUMBER_ID: antes.phone });
+      limparCacheTemplates();
+      vi.stubGlobal('fetch', real);
+    }
+  });
+});

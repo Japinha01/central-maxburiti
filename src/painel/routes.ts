@@ -45,6 +45,7 @@ import {
   verifyPassword,
 } from './auth.js';
 import { back, int, naoLidasTotal, projetosNav, render, requireAdmin, safeNext } from './common.js';
+import { ORIGEM_LISTA } from '../crm/moradores.js';
 import {
   authPage,
   brandHtml,
@@ -127,6 +128,8 @@ async function listarLeads(f: Filtro, quem: Quem) {
   if (f.f === 'nao_lidas' || f.f === 'sem_dono' || f.f === 'bot') where.push('l.nao_lead_em IS NULL');
   if (f.p) where.push(`l.projeto_id = ${add(f.p)}`);
   if (quem.papel !== 'admin') where.push(`(l.responsavel_id IS NULL OR l.responsavel_id = ${add(usuarioId)})`);
+  // Contato da lista de telefones importada (Moradores) que ainda não trocou mensagem só aparece na busca.
+  if (!f.q.trim()) where.push(`NOT (l.ultima_msg_em IS NULL AND l.origem IS NOT DISTINCT FROM ${add(ORIGEM_LISTA)})`);
   if (f.q.trim()) {
     const i = add(`%${f.q.trim()}%`);
     where.push(`(l.nome ILIKE ${i} OR l.nome_perfil ILIKE ${i} OR l.wa_id LIKE ${i} OR l.empresa ILIKE ${i} OR array_to_string(l.etiquetas, ' ') ILIKE ${i} OR un.torre || ' ' || un.numero ILIKE ${i} OR un.numero ILIKE ${i})`);

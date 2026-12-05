@@ -3,7 +3,7 @@ import { one, query } from '../db.js';
 import * as wa from '../whatsapp/client.js';
 import type { Formulario } from '../whatsapp/webhook.js';
 import { enviarAoMorador, ehFormularioDeChamado, lerOpcao } from './chamados.js';
-import type { Lead } from './leads.js';
+import { logActivity, type Lead } from './leads.js';
 import { lerUnidade, lerVinculo, nomeVinculo, vincularMorador } from './unidades.js';
 
 /**
@@ -150,4 +150,54 @@ export async function registrarCadastro(lead: Lead, c: DadosCadastro) {
   const t = `Obrigado${primeiro ? `, ${primeiro}` : ''}! Cadastro recebido: ${nomeApto(u)} (${nomeVinculo(c.vinculo)}). A administração vai conferir e confirmar.`;
   await enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
   return { ok: true as const, unidadeId: u.id };
+}
+
+// ---------------------------------------------------------------- etapa 5: importar telefones
+
+/**
+ * Um número da lista colada, no formato da Meta. Sem o 55, só vira número do Brasil quando parece um:
+ * 11 dígitos com 9 depois do DDD (celular) ou 10 dígitos (fixo ou celular antigo). O resto já vem com o código do país
+ * (é o caso do export do Make, que guarda o número como a Meta manda, inclusive os de fora, como 34… e 1…).
+ */
+export function telefoneDaLista(texto: string): string | null {
+  const t = texto.trim();
+  if (!t || /[a-z]/i.test(t)) return null;
+  const d = t.replace(/\D/g, '');
+  if (!t.startsWith('+') && ((d.length === 11 && d[2] === '9') || (d.length === 10 && /[2-9]/.test(d[2])))) return '55' + d;
+  return d.length >= 11 && d.length <= 15 ? d : null;
+}
+
+/** Origem gravada no contato importado da lista; em Conversas ele só aparece depois de trocar mensagem (ou na busca). */
+export const ORIGEM_LISTA = 'Lista de telefones (bot antigo)';
+
+export interface ResultadoTelefones {
+  novos: number;
+  existentes: number;
+  invalidos: string[];
+}
+
+/**
+ * Traz contatos de uma lista colada (um número por linha, ou separados por vírgula/ponto e vírgula), como os do
+ * Data Store do Make. Não manda mensagem e não mexe em quem já existe; o contato só aparece em Conversas quando escrever.
+ * Linhas com letras (ex.: sessionId do Make, "Empty") e números curtos (ex.: versão) são ignorados sem aviso.
+ */
+export async function importarTelefones(texto: string, usuarioId?: number): Promise<ResultadoTelefones> {
+  const numeros = new Set<string>();
+  const invalidos: string[] = [];
+  for (const parte of String(texto ?? '').split(/[\n\r,;\t]+/)) {
+    const p = parte.trim();
+    if (!p || /[a-z]/i.test(p) || p.replace(/\D/g, '').length < 8) continue;
+    const n = telefoneDaLista(p);
+    if (n) numeros.add(n);
+    else invalidos.push(p.slice(0, 30));
+  }
+  let novos = 0;
+  for (const n of numeros) {
+    const r = await one<{ id: number }>("INSERT INTO leads (wa_id, origem) VALUES ($1, $2) ON CONFLICT (wa_id) DO NOTHING RETURNING id", [n, ORIGEM_LISTA]);
+    if (r) {
+      novos++;
+      await logActivity(r.id, 'importado', 'Contato importado da lista de telefones', undefined, usuarioId);
+    }
+  }
+  return { novos, existentes: numeros.size - novos, invalidos };
 }

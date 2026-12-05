@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { condominio, marca, termo } from '../perfil.js';
 import { one, query } from '../db.js';
 import { displayName, type Lead } from '../crm/leads.js';
-import { cancelarTransmissao, contarPublico, criarTransmissao, resumoEnvios, setOptout, type FiltroPublico, type Transmissao } from '../crm/transmissoes.js';
+import { cancelarTransmissao, contarPublico, criarTransmissao, descreverPublico, resumoEnvios, setOptout, type FiltroPublico, type Transmissao } from '../crm/transmissoes.js';
+import { VINCULOS } from '../crm/unidades.js';
 import { createTemplate, custoTemplate, listTemplates, listTemplatesTodos, reais } from '../whatsapp/client.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
@@ -16,7 +17,11 @@ const filtroDe = (b: Record<string, unknown>): FiltroPublico => ({
   etapa: num(b.etapa),
   etiqueta: String(b.etiqueta ?? '').trim() || null,
   dias: num(b.dias),
+  torre: /^[A-Za-z0-9]{1,3}$/.test(String(b.torre ?? '')) ? String(b.torre).toUpperCase() : null,
+  vinculo: VINCULOS.some(([k]) => k === b.vinculo) ? String(b.vinculo) : null,
+  cadastro: b.cadastro === 'com' || b.cadastro === 'confirmado' || b.cadastro === 'sem' ? b.cadastro : null,
 });
+const CAMPOS_FILTRO = ['projeto', 'etapa', 'etiqueta', 'dias', 'torre', 'vinculo', 'cadastro'] as const;
 
 const STATUS_TPL: Record<string, [string, string]> = {
   APPROVED: ['Aprovado', 'ok'],
@@ -31,7 +36,7 @@ export async function transmissoesRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- transmissões
   app.get<{ Querystring: Record<string, string> }>('/painel/transmissoes', async (req, reply) => {
     if (!requireAdmin(req, reply)) return;
-    const [tpls, projetos, etapas, etiquetas, lista] = await Promise.all([
+    const [tpls, projetos, etapas, etiquetas, lista, torres] = await Promise.all([
       listTemplates(),
       query<{ id: number; nome: string }>('SELECT id, nome FROM projetos WHERE NOT arquivado ORDER BY ordem, id'),
       query<{ id: number; nome: string; projeto_id: number }>("SELECT id, nome, projeto_id FROM etapas ORDER BY projeto_id, ordem, id"),
@@ -40,6 +45,7 @@ export async function transmissoesRoutes(app: FastifyInstance) {
         `SELECT t.*, count(e.id)::int AS total, count(e.id) FILTER (WHERE e.status = 'enviado')::int AS enviados, count(e.id) FILTER (WHERE e.status = 'falhou')::int AS falhas
          FROM transmissoes t LEFT JOIN transmissao_envios e ON e.transmissao_id = t.id GROUP BY t.id ORDER BY t.id DESC LIMIT 50`,
       ),
+      condominio ? query<{ torre: string }>('SELECT DISTINCT torre FROM unidades ORDER BY torre') : Promise.resolve([]),
     ]);
     const f = filtroDe(req.query);
     const publico = await contarPublico(f);
@@ -50,7 +56,10 @@ export async function transmissoesRoutes(app: FastifyInstance) {
 <div class="row" style="flex-wrap:wrap">
   ${condominio ? '' : sel('projeto', projetos.map((p) => [p.id, p.nome]), f.projeto, 'Todos os projetos')}
   ${condominio ? '' : sel('etapa', etapaOpts, f.etapa, 'Todas as etapas')}
-  ${sel('etiqueta', etiquetas.map((e) => [e.t, `#${e.t}`]), f.etiqueta, 'Qualquer etiqueta')}
+  ${condominio ? sel('torre', torres.map((t) => [t.torre, `Torre ${t.torre}`]), f.torre, 'Todas as torres') : ''}
+  ${condominio ? sel('vinculo', VINCULOS.filter(([k]) => k !== 'outro').map(([k, n]) => [k, n === 'Morador' ? 'Morador (outro)' : n]), f.vinculo, 'Proprietário ou inquilino') : ''}
+  ${condominio ? sel('cadastro', [['com', 'Com apartamento'], ['confirmado', 'Com apartamento confirmado'], ['sem', 'Sem apartamento']], f.cadastro, 'Com ou sem apartamento') : ''}
+  ${condominio ? '' : sel('etiqueta', etiquetas.map((e) => [e.t, `#${e.t}`]), f.etiqueta, 'Qualquer etiqueta')}
   ${sel('dias', [[1, 'Falou nas últimas 24h'], [7, 'Falou nos últimos 7 dias'], [30, 'Falou nos últimos 30 dias'], [90, 'Falou nos últimos 90 dias']], f.dias, 'Qualquer data')}
 </div>`;
     const status = (t: Transmissao) =>
@@ -64,10 +73,11 @@ ${
   tpls.length
     ? `<form method="get" action="/painel/transmissoes" id="tx-filtro">
   <label>Quem recebe</label>${filtros}
-  <p style="margin:8px 0 0"><b>${publico.total}</b> contato(s) ${publico.sairam ? `<small class="muted">· ${publico.sairam} pediram para sair e ficam de fora</small>` : ''} <button class="ghost sm">Atualizar</button></p>
+  <p style="margin:8px 0 0"><b>${publico.total}</b> ${condominio ? 'morador(es)' : 'contato(s)'} ${publico.sairam ? `<small class="muted">· ${publico.sairam} pediram para sair e ficam de fora</small>` : ''} <button class="ghost sm">Atualizar</button></p>
+  ${condominio ? '<p class="muted" style="margin:4px 0 0"><small>Recebe quem está na lista de contatos, mesmo sem ter escrito para este número. Faltou alguém? Importe os telefones em <a href="/painel/moradores#importar-telefones">Moradores</a>.</small></p>' : ''}
 </form>
 <form method="post" action="/painel/transmissoes" class="tplform" data-nome="{nome}" style="margin-top:14px">
-  ${['projeto', 'etapa', 'etiqueta', 'dias'].map((k) => `<input type="hidden" name="${k}" value="${esc(String((f as any)[k] ?? ''))}">`).join('')}
+  ${CAMPOS_FILTRO.map((k) => `<input type="hidden" name="${k}" value="${esc(String((f as any)[k] ?? ''))}">`).join('')}
   <label>Nome ${condominio ? 'do aviso' : 'da transmissão'}<input name="nome" required maxlength="80" placeholder="${condominio ? 'Ex.: Manutenção da piscina - dezembro' : 'Ex.: Novidade do Guilda - dezembro'}"></label>
   <label>Template</label>
   <select name="template" required><option value="">Escolha um template aprovado…</option>${tpls
@@ -139,7 +149,7 @@ ${
     };
     const stat = (k: string, v: number) => `<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
     const body = `<div class="wrap stack">
-<div class="row"><div class="grow"><h1>${esc(t.nome)}</h1><p class="muted" style="margin:4px 0 0">Template ${esc(t.template)} · ${dataHora(t.criado_em)}${t.autor ? ` · por ${esc(t.autor)}` : ''}</p></div>
+<div class="row"><div class="grow"><h1>${esc(t.nome)}</h1><p class="muted" style="margin:4px 0 0">${condominio ? `Para: ${esc(descreverPublico(t.filtro ?? {}))} · ` : ''}Template ${esc(t.template)} · ${dataHora(t.criado_em)}${t.autor ? ` · por ${esc(t.autor)}` : ''}</p></div>
 ${t.status === 'enviando' ? `<form method="post" action="/painel/transmissoes/${t.id}/cancelar"><button class="danger sm" data-confirm="Parar ${condominio ? 'o aviso' : 'a transmissão'}? Quem já recebeu não tem como desfazer.">${icon('pause')}Parar</button></form>` : ''}</div>
 ${flash(req.query)}
 ${t.corpo ? `<div class="card"><div class="tplprev" style="align-self:flex-start">${esc(t.corpo.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => t.params[Number(n) - 1] ?? m))}</div></div>` : ''}
