@@ -32,6 +32,11 @@ export interface Lead {
   bloqueado_em?: Date | null;
   /** Modo condomínio: apartamento do morador. */
   unidade_id?: number | null;
+  vinculo?: string | null;
+  /** Cadastro feito pelo morador fica sem confirmação até a equipe confirmar. */
+  unidade_confirmada_em?: Date | null;
+  cadastro_pedido_em?: Date | null;
+  cadastro_pedidos?: number;
   criado_em: Date;
 }
 

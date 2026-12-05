@@ -1,0 +1,174 @@
+{
+  "version": "7.0",
+  "screens": [
+    {
+      "id": "CADASTRO",
+      "title": "Cadastro de morador",
+      "terminal": true,
+      "success": true,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextBody",
+            "text": "Diga de qual apartamento você é. A administração confere e confirma."
+          },
+          {
+            "type": "TextInput",
+            "name": "nome",
+            "label": "Seu nome",
+            "input-type": "text",
+            "required": true
+          },
+          {
+            "type": "Dropdown",
+            "name": "torre",
+            "label": "Torre",
+            "required": true,
+            "data-source": [
+              {
+                "id": "A",
+                "title": "Torre A"
+              },
+              {
+                "id": "B",
+                "title": "Torre B"
+              }
+            ]
+          },
+          {
+            "type": "Dropdown",
+            "name": "andar",
+            "label": "Andar",
+            "required": true,
+            "data-source": [
+              {
+                "id": "1",
+                "title": "1º andar"
+              },
+              {
+                "id": "2",
+                "title": "2º andar"
+              },
+              {
+                "id": "3",
+                "title": "3º andar"
+              },
+              {
+                "id": "4",
+                "title": "4º andar"
+              },
+              {
+                "id": "5",
+                "title": "5º andar"
+              },
+              {
+                "id": "6",
+                "title": "6º andar"
+              },
+              {
+                "id": "7",
+                "title": "7º andar"
+              },
+              {
+                "id": "8",
+                "title": "8º andar"
+              },
+              {
+                "id": "9",
+                "title": "9º andar"
+              },
+              {
+                "id": "10",
+                "title": "10º andar"
+              },
+              {
+                "id": "11",
+                "title": "11º andar"
+              },
+              {
+                "id": "12",
+                "title": "12º andar"
+              }
+            ]
+          },
+          {
+            "type": "Dropdown",
+            "name": "final",
+            "label": "Final do apartamento",
+            "required": true,
+            "data-source": [
+              {
+                "id": "1",
+                "title": "Final 1 (ex.: 301)"
+              },
+              {
+                "id": "2",
+                "title": "Final 2 (ex.: 302)"
+              },
+              {
+                "id": "3",
+                "title": "Final 3 (ex.: 303)"
+              },
+              {
+                "id": "4",
+                "title": "Final 4 (ex.: 304)"
+              },
+              {
+                "id": "5",
+                "title": "Final 5 (ex.: 305)"
+              },
+              {
+                "id": "6",
+                "title": "Final 6 (ex.: 306)"
+              },
+              {
+                "id": "7",
+                "title": "Final 7 (ex.: 307)"
+              },
+              {
+                "id": "8",
+                "title": "Final 8 (ex.: 308)"
+              }
+            ]
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "vinculo",
+            "label": "Você é",
+            "required": true,
+            "data-source": [
+              {
+                "id": "proprietario",
+                "title": "Proprietário"
+              },
+              {
+                "id": "inquilino",
+                "title": "Inquilino"
+              },
+              {
+                "id": "morador",
+                "title": "Familiar ou outro morador"
+              }
+            ]
+          },
+          {
+            "type": "Footer",
+            "label": "Enviar",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "nome": "${form.nome}",
+                "torre": "${form.torre}",
+                "andar": "${form.andar}",
+                "final": "${form.final}",
+                "vinculo": "${form.vinculo}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

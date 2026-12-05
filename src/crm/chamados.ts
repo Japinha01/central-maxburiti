@@ -160,7 +160,7 @@ export async function criarChamado(
   }
 }
 
-async function enviarAoMorador(lead: Lead, texto: string, envio: () => Promise<wa.SendResult>, opts: { usuarioId?: number; tipo?: string; direcao?: 'saida' | 'automacao' }) {
+export async function enviarAoMorador(lead: Lead, texto: string, envio: () => Promise<wa.SendResult>, opts: { usuarioId?: number; tipo?: string; direcao?: 'saida' | 'automacao' }) {
   const direcao = opts.direcao ?? 'saida';
   try {
     const r = await envio();

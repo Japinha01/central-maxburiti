@@ -20,7 +20,8 @@ import { pwaRoutes } from './painel/pwa.js';
 import { transmissoesRoutes } from './painel/transmissoes.js';
 import { condominioRoutes } from './painel/condominio.js';
 import { condominio } from './perfil.js';
-import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, ehFormularioDeChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
+import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
+import { BOTAO_VAGA, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
 import { verifyMetaSignature } from './whatsapp/client.js';
 import { parseMessages, parseStatuses } from './whatsapp/webhook.js';
@@ -55,14 +56,21 @@ export async function processWebhook(
   let erro: string | null = null;
   try {
     for (const m of messages) {
-      // Formulário de chamado (WhatsApp Flow): vira chamado no painel; a conversa mostra o resumo.
-      const chamado = condominio && m.formulario && ehFormularioDeChamado(m.formulario) ? lerChamado(m.formulario) : undefined;
+      // Formulários (WhatsApp Flow): chamado vira chamado no painel; vaga é respondida com a vaga do apartamento;
+      // cadastro liga o morador ao apartamento (a confirmar). A conversa mostra o resumo no lugar de "[resposta de formulário]".
+      const tipoForm = condominio && m.formulario ? tipoFormulario(m.formulario) : undefined;
+      const chamado = tipoForm === 'chamado' ? lerChamado(m.formulario!) : undefined;
+      const cadastro = tipoForm === 'cadastro' ? lerCadastro(m.formulario!) : undefined;
       if (chamado) m.text = resumoChamado(chamado);
+      if (cadastro) m.text = resumoCadastro(cadastro);
+      if (tipoForm === 'vaga') m.text = resumoVaga(lerVaga(m.formulario!));
       const { lead, inserted } = await recordIncoming(m);
       if (inserted && chamado) {
         const c = await criarChamado({ ...chamado, leadId: lead.id, origem: 'whatsapp' });
         await confirmarAoMorador(lead, c);
       }
+      if (inserted && cadastro) await registrarCadastro(lead, cadastro);
+      if (inserted && tipoForm === 'vaga') await responderVaga(lead, m.formulario!);
       // "SAIR": fica fora das próximas transmissões (a conversa segue normal).
       if (inserted && m.text && PALAVRAS_SAIR.test(m.text)) await registrarSaida(lead.id);
       // Reação não é resposta; o resto vai para o bot (se ligado e o lead não estiver pausado).
@@ -74,7 +82,14 @@ export async function processWebhook(
       // Formulários (chamado, vaga, cadastro) são respondidos pela Central, não pelo bot nem pela IA.
       if (condominio && m.formulario) continue;
       // Botão "Abrir Chamado" do menu: o formulário vai antes da resposta do bot ("toque em Abrir formulário acima").
-      if (condominio && m.text && BOTAO_CHAMADO.test(m.text)) await enviarFormularioChamado(lead);
+      // Botão "Vaga de Garagem": o mesmo, com o formulário de consulta de vaga.
+      const botaoChamado = condominio && !!m.text && BOTAO_CHAMADO.test(m.text);
+      const botaoVaga = condominio && !!m.text && BOTAO_VAGA.test(m.text);
+      if (botaoChamado) await enviarFormularioChamado(lead);
+      if (botaoVaga) await enviarFormularioVaga(lead);
+      // Quem ainda não tem apartamento recebe o cadastro antes do menu (não bloqueia; lembra sem insistir).
+      // Conversa com dono fica só com a equipe; quem tocou num botão de formulário não recebe dois formulários de uma vez.
+      if (condominio && !lead.responsavel_id && !botaoChamado && !botaoVaga && !(m.text && PALAVRAS_SAIR.test(m.text))) await talvezPedirCadastro(lead);
       // Agente de IA ligado: ele atende as conversas sem dono. Senão, o Typebot (se ligado).
       if (await agenteAtivo()) {
         if (!lead.responsavel_id) void handleWithAgente(lead);

@@ -300,8 +300,8 @@ async function fichaHtml(lead: Lead, projetos: ProjetoNav[], etapas: Etapa[], us
   const base = `/painel/leads/${lead.id}`;
   const dono = usuarios.find((u) => u.id === lead.responsavel_id);
   const ap = condominio
-    ? await one<{ nome: string; vinculo: string | null; vaga: string | null }>(
-        `SELECT u.torre || ' ' || u.numero AS nome, l.vinculo, u.vaga FROM leads l JOIN unidades u ON u.id = l.unidade_id WHERE l.id = $1`,
+    ? await one<{ nome: string; vinculo: string | null; vaga: string | null; confirmado: boolean }>(
+        `SELECT u.torre || ' ' || u.numero AS nome, l.vinculo, u.vaga, l.unidade_confirmada_em IS NOT NULL AS confirmado FROM leads l JOIN unidades u ON u.id = l.unidade_id WHERE l.id = $1`,
         [lead.id],
       )
     : undefined;
@@ -343,6 +343,11 @@ ${
   <select name="vinculo" style="width:auto" aria-label="Vínculo">${opcoesVinculo(ap?.vinculo ?? null)}</select>
   <button class="sec sm">Salvar</button>
 </form>
+${
+  ap && !ap.confirmado
+    ? `<form method="post" action="${base}/confirmar" class="row" style="gap:6px;align-items:center;margin-top:6px"><small class="grow">Informado pelo morador no WhatsApp, falta confirmar.</small><button class="sm">Confirmar</button></form>`
+    : ''
+}
 ${ap?.vaga ? `<p class="muted" style="margin:6px 0 0"><small>Vaga ${esc(ap.vaga)}</small></p>` : ''}
 <div class="row" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">Chamados</h3><a class="btn sec sm" href="/painel/chamados/novo?lead=${lead.id}">${icon('plus')}Novo</a></div>
 ${

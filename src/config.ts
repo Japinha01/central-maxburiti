@@ -36,6 +36,14 @@ const schema = z.object({
 
   // Chamados (etapa 3). ID do WhatsApp Flow "Abrir Chamado": com ele, o botão do menu manda o formulário (vazio = só o Make manda).
   WA_FLOW_CHAMADO_ID: optional,
+  // Etapa 4. ID do WhatsApp Flow "Vaga de garagem" (campos torre e apto): o botão "Vaga de Garagem" do menu manda o formulário
+  // e a Central responde com a vaga do apartamento (vazio = só o Make manda).
+  WA_FLOW_VAGA_ID: optional,
+  // ID do WhatsApp Flow de cadastro (nome, torre, andar, final, vínculo; modelo em docs/maxburiti/flows/cadastro.json).
+  // Vazio = a Central não pede cadastro; a equipe liga o morador ao apartamento pelo painel.
+  WA_FLOW_CADASTRO_ID: optional,
+  // Quem não preencher o cadastro é lembrado de novo depois destes dias (no máximo 3 vezes no total).
+  CADASTRO_LEMBRETE_DIAS: z.coerce.number().int().min(1).max(365).default(7),
   // Template de utilidade para avisar o morador fora da janela de 24h: {{1}} protocolo, {{2}} categoria, {{3}} novo status.
   CHAMADO_TEMPLATE: z.string().default('chamado_atualizado'),
   // Portal de assistência técnica da construtora (problema dentro do apartamento).

@@ -58,12 +58,21 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      variáveis {{1}} protocolo, {{2}} assunto, {{3}} situação), que **precisa ser criado e aprovado na Meta** antes da virada.
    - Falta para a virada: o ID do Flow "Abrir Chamado" (o Flow atual pode ser reaproveitado; os nomes dos campos e das opções são lidos
      de forma tolerante) e o template aprovado. O e-mail para a administração que o Make manda hoje é substituído pelo painel.
-4. **Vaga pelo WhatsApp**: Flow de vaga consulta `unidades` (substitui o Apps Script).
-   **Cadastro na primeira conversa** (decidido com o Japa em 05/12/2026): Flow curto (nome, apartamento por torre/andar/final,
-   vínculo) só para quem ainda não tem apartamento; não bloqueia o atendimento (o menu vem logo depois; quem pular é lembrado
-   numa conversa futura, sem insistir a cada mensagem); confere o apartamento em `unidades`. O cadastro fica **não confirmado**
-   até a equipe confirmar em Moradores (precisa de migração nova, ex.: `leads.unidade_confirmada_em`); informação sensível
-   (senha do Wi-Fi, etapa 6) só para confirmados.
+4. **Vaga e cadastro pelo WhatsApp** ✅ (regras em `src/crm/moradores.ts`, migração `018_cadastro_morador.sql`):
+   - **Vaga**: botão "Vaga de Garagem" do menu, com `WA_FLOW_VAGA_ID` (Flow "Vaga de garagem", tela `VAGA`), manda o formulário
+     ("Consultar vaga", o texto do Typebot já fala desse botão) antes da resposta do Typebot. A resposta (`flow_token` `vaga-…`,
+     campos `torre` e `apto`) é respondida pela Central com vaga, pavimento e tipo de `unidades` (substitui o Apps Script).
+     Apartamento inexistente ou sem vaga cadastrada recebe uma resposta clara. Como hoje, qualquer número pode consultar.
+   - **Cadastro na primeira conversa** (decidido com o Japa em 05/12/2026): com `WA_FLOW_CADASTRO_ID`, quem ainda não tem apartamento
+     recebe o Flow de cadastro (modelo em `docs/maxburiti/flows/cadastro.json`: nome, torre, andar, final, vínculo; tela `CADASTRO`)
+     antes do menu, sem bloquear o atendimento. Quem pular é lembrado depois de `CADASTRO_LEMBRETE_DIAS` (7) dias, no máximo 3 vezes
+     no total. Não vai para conversa com dono, nem junto com outro formulário, nem para quem mandou "SAIR".
+   - O cadastro confere o apartamento em `unidades` (errado = formulário de novo, "Corrigir cadastro") e liga o morador **a confirmar**
+     (`leads.unidade_confirmada_em` vazio). A equipe confirma em Moradores ("Cadastros para confirmar") ou na ficha da conversa.
+     Ligar pelo painel ou pela planilha já conta como confirmado; quem já estava ligado antes da migração 018 ficou confirmado.
+     `moradorConfirmado()` (em `src/crm/unidades.ts`) é o que a etapa 6 usa para a informação sensível (senha do Wi-Fi).
+   - Falta para a virada: criar e publicar na Meta o Flow de cadastro a partir do modelo e colocar o ID em `WA_FLOW_CADASTRO_ID`;
+     `WA_FLOW_VAGA_ID` = 4161321144174425 (Flow "Vaga de garagem" já publicado).
 5. **Avisos**: transmissões com público por torre; importar os ~85 telefones do Data Store do Make.
 6. **Assistente**: base de conhecimento do condomínio (comunicado de reformas, book, menu do bot,
    manuais do FastBuilt resumidos); informação sensível (senha do Wi-Fi) só para números cadastrados.
