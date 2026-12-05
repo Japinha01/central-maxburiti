@@ -112,7 +112,9 @@ const lerPavimento = (v: string) => {
   if (!s) return null;
   if (s === 'terreo' || s === 't') return 'Térreo';
   if (/^(ss|g|pg)\d*$/.test(s)) return s.toUpperCase();
-  return v.trim();
+  // "SUBSOLO", "LAZER" (planilha em maiúsculas) → "Subsolo", "Lazer".
+  const t = v.trim();
+  return t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
 };
 const lerTipo = (v: string) => {
   const s = semAcento(v);

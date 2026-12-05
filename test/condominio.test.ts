@@ -209,6 +209,13 @@ describe('planilha de vagas e moradores', () => {
     expect((await get('/painel/moradores')).body).toMatch(/João Lima<\/a> <small class="muted">Inquilino/);
   });
 
+  it('planilha do Apps Script: apartamento "101.0", pavimento e tipo em maiúsculas', async () => {
+    const res = await importar('Vagas MB.xlsx', xlsx([['torre', 'apartamento', 'vaga', 'pavimento', 'tipo'], ['B', '1205.0', '163-PCD', 'LAZER', 'SEMI DESCOBERTA'], ['B', 1207, '21/21A', 'SUBSOLO', 'COBERTA']]));
+    expect(msg(res)).toContain('2 apartamento(s) importado(s)');
+    expect(await one("SELECT vaga, vaga_pavimento, vaga_tipo FROM unidades WHERE torre = 'B' AND numero = '1205'")).toEqual({ vaga: '163-PCD', vaga_pavimento: 'Lazer', vaga_tipo: 'Semidescoberta' });
+    expect(await one("SELECT vaga_pavimento FROM unidades WHERE torre = 'B' AND numero = '1207'")).toEqual({ vaga_pavimento: 'Subsolo' });
+  });
+
   it('planilha sem coluna de apartamento dá erro claro', async () => {
     const res = await importar('x.csv', Buffer.from('nome;telefone\nAna;62999998888\n'));
     expect(msg(res)).toContain('Não achei a coluna do apartamento');
