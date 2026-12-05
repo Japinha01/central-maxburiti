@@ -30,6 +30,8 @@ export interface Lead {
   anuncio_titulo?: string | null;
   nao_lead_motivo?: string | null;
   bloqueado_em?: Date | null;
+  /** Modo condomínio: apartamento do morador. */
+  unidade_id?: number | null;
   criado_em: Date;
 }
 

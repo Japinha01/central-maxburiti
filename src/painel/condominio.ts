@@ -7,15 +7,14 @@ import { lerPlanilha } from '../crm/planilha.js';
 import { gerarUnidades, importarVagas, nomeVinculo, unidadePorTexto, vincularMorador, VINCULOS } from '../crm/unidades.js';
 import { podeVerLead } from './routes.js';
 import { esc, flash, hora, icon } from './ui.js';
+import {
+  CATEGORIAS, URGENCIAS, STATUS, anotar, criarChamado, definirResponsavel, getChamado, lerUrgencia, mudarStatus, nomeStatus, nomeUrgencia, type Chamado,
+} from '../crm/chamados.js';
+import { config } from '../config.js';
 
 /** Telas próprias do modo condomínio: Chamados e Moradores. No CRM de vendas, voltam para o Início. */
 
-export const STATUS_CHAMADO: [string, string][] = [
-  ['aberto', 'Aberto'],
-  ['andamento', 'Em andamento'],
-  ['construtora', 'Com a construtora'],
-  ['concluido', 'Concluído'],
-];
+export const STATUS_CHAMADO: [string, string][] = STATUS.filter(([k]) => k !== 'cancelado');
 
 interface ChamadoCard {
   id: number;
@@ -58,24 +57,183 @@ export async function condominioRoutes(app: FastifyInstance) {
        ORDER BY (c.urgencia = 'alta') DESC, c.criado_em DESC LIMIT 400`,
     );
     const quem = (c: ChamadoCard) => c.nome || c.nome_perfil || (c.wa_id ? formatPhone(c.wa_id) : '');
-    const card = (c: ChamadoCard) => {
-      const tag = c.lead_id ? 'a' : 'div';
-      const href = c.lead_id ? ` href="/painel/conversas?lead=${c.lead_id}"` : '';
-      return `<${tag} class="cc ${c.urgencia === 'alta' ? 'alta' : ''}"${href}><div class="row"><b class="grow">${esc(c.categoria)}</b><small class="muted">${hora(c.criado_em)}</small></div>
+    const card = (c: ChamadoCard) =>
+      `<a class="cc ${c.urgencia === 'alta' ? 'alta' : ''}" href="/painel/chamados/${c.id}"><div class="row"><b class="grow">${esc(c.categoria)}</b><small class="muted">${hora(c.criado_em)}</small></div>
 <small class="muted">${[c.local, c.unidade && `Apto ${c.unidade}`, quem(c)].filter(Boolean).map(esc).join(' · ')}</small>
-<div><small class="muted">Protocolo ${esc(c.protocolo)}</small></div></${tag}>`;
-    };
+<div><small class="muted">Protocolo ${esc(c.protocolo)}${c.urgencia === 'alta' ? ' · <b class="urg">Urgente</b>' : ''}</small></div></a>`;
     const quadro = `<div class="cham">${STATUS_CHAMADO.map(([k, nome]) => {
       const lista = chamados.filter((c) => c.status === k);
       return `<section class="ccol"><h3><span>${nome}</span><span class="chip">${lista.length}</span></h3>${lista.map(card).join('') || '<small class="muted">Nenhum.</small>'}</section>`;
     }).join('')}</div>`;
     const body = `<div class="wrap stack">
-<div><h1>Chamados</h1><p class="muted" style="margin:4px 0 0">Pedidos de manutenção dos moradores, do aberto ao concluído.</p></div>
+<div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:10px"><div class="grow"><h1>Chamados</h1><p class="muted" style="margin:4px 0 0">Pedidos de manutenção dos moradores, do aberto ao concluído. Toque num chamado para ver e mudar.</p></div>
+<a class="btn sm" href="/painel/chamados/novo">${icon('plus')} Novo chamado</a></div>
 ${flash(req.query)}
 ${chamados.length ? '' : `<div class="card">${icon('info')} Nenhum chamado ainda. Os chamados abertos pelo formulário do WhatsApp aparecem aqui.</div>`}
 ${quadro}
 </div>`;
     return render(req, reply, { title: 'Chamados', active: 'chamados', body });
+  });
+
+  // ---------------------------------------------------------------- chamado: novo, detalhe e ações
+  const dataHora = (d: Date | string | null) =>
+    d ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(d)) : '';
+  const voltarChamado = (id: number) => `/painel/chamados/${id}`;
+
+  app.get<{ Querystring: Record<string, string> }>('/painel/chamados/novo', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const leadId = int(req.query.lead);
+    const lead = leadId
+      ? await query<{ id: number; nome: string; responsavel_id: number | null; apto: string | null }>(
+          `SELECT l.id, COALESCE(l.nome, l.nome_perfil, l.wa_id) AS nome, l.responsavel_id, u.torre || ' ' || u.numero AS apto
+           FROM leads l LEFT JOIN unidades u ON u.id = l.unidade_id WHERE l.id = $1`,
+          [leadId],
+        ).then((r) => r[0])
+      : undefined;
+    const ok = lead && podeVerLead(lead, req.usuario!) ? lead : undefined;
+    const body = `<div class="wrap stack" style="max-width:640px">
+<a href="/painel/chamados" class="muted">${icon('back')} Chamados</a>
+<div><h1>Novo chamado</h1><p class="muted" style="margin:4px 0 0">Para quando o pedido chega por telefone, na portaria ou pela própria equipe.</p></div>
+${flash(req.query)}
+<form method="post" action="/painel/chamados" class="card">
+${ok ? `<input type="hidden" name="lead" value="${ok.id}"><p style="margin-top:0">Morador: <b>${esc(ok.nome)}</b></p>` : ''}
+<label>Assunto</label><select name="categoria">${CATEGORIAS.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+<div class="row" style="gap:10px;flex-wrap:wrap"><div class="grow"><label>Local</label><input name="local" placeholder="Ex.: Elevador social da Torre A" maxlength="120"></div>
+<div><label>Apartamento</label><input name="unidade" value="${esc(ok?.apto ?? '')}" placeholder="Ex.: A 302" style="width:120px" maxlength="40"></div></div>
+<label class="check"><input type="checkbox" name="area" value="unidade"> Problema dentro do apartamento (assistência da construtora)</label>
+<label>O que aconteceu</label><textarea name="descricao" maxlength="2000" required></textarea>
+<label>Urgência</label><select name="urgencia">${URGENCIAS.map(([k, n]) => `<option value="${k}" ${k === 'media' ? 'selected' : ''}>${n}</option>`).join('')}</select>
+<div class="row" style="margin-top:14px"><button>Abrir chamado</button></div>
+</form></div>`;
+    return render(req, reply, { title: 'Novo chamado', active: 'chamados', body });
+  });
+
+  app.post<{ Body: Record<string, string> }>('/painel/chamados', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const b = req.body ?? {};
+    const descricao = String(b.descricao ?? '').trim().slice(0, 2000);
+    if (!descricao) return back(reply, '/painel/chamados/novo', { erro: 'Conte o que aconteceu.' });
+    let leadId = int(b.lead);
+    if (leadId) {
+      const l = await query<{ id: number; responsavel_id: number | null }>('SELECT id, responsavel_id FROM leads WHERE id = $1', [leadId]).then((r) => r[0]);
+      if (!l || !podeVerLead(l, req.usuario!)) leadId = null;
+    }
+    const categoria = CATEGORIAS.includes(String(b.categoria)) ? String(b.categoria) : 'Outro';
+    const c = await criarChamado(
+      {
+        categoria,
+        local: String(b.local ?? '').trim().slice(0, 120),
+        unidade: String(b.unidade ?? '').trim().slice(0, 40),
+        descricao,
+        urgencia: lerUrgencia(b.urgencia),
+        nome: '',
+        area: b.area === 'unidade' ? 'unidade' : 'comum',
+        leadId,
+        origem: 'painel',
+      },
+      req.usuario!.id,
+    );
+    return back(reply, voltarChamado(c.id), { ok: `Chamado ${c.protocolo} aberto.` });
+  });
+
+  app.get<{ Params: { id: string }; Querystring: Record<string, string> }>('/painel/chamados/:id', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const id = int(req.params.id);
+    const c = id
+      ? await query<Chamado & { apto: string | null; lead_nome: string | null; wa_id: string | null; lead_resp: number | null; resp_nome: string | null }>(
+          `SELECT c.*, u.torre || ' ' || u.numero AS apto, COALESCE(l.nome, l.nome_perfil) AS lead_nome, l.wa_id, l.responsavel_id AS lead_resp, r.nome AS resp_nome
+           FROM chamados c LEFT JOIN unidades u ON u.id = c.unidade_id LEFT JOIN leads l ON l.id = c.lead_id LEFT JOIN usuarios r ON r.id = c.responsavel_id
+           WHERE c.id = $1`,
+          [id],
+        ).then((r) => r[0])
+      : undefined;
+    if (!c) return reply.code(404).type('text/plain').send('Chamado não encontrado.');
+    const eventos = await query<{ tipo: string; texto: string; criado_em: Date; avisou_morador: boolean; nome: string | null }>(
+      'SELECT e.tipo, e.texto, e.criado_em, e.avisou_morador, u.nome FROM chamado_eventos e LEFT JOIN usuarios u ON u.id = e.usuario_id WHERE e.chamado_id = $1 ORDER BY e.id DESC',
+      [c.id],
+    );
+    const equipe = await query<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE ativo AND papel <> 'agente' ORDER BY nome");
+    const morador = c.lead_id
+      ? podeVerLead({ responsavel_id: c.lead_resp }, req.usuario!)
+        ? `<a href="/painel/conversas?lead=${c.lead_id}">${esc(c.nome_informado || c.lead_nome || formatPhone(c.wa_id ?? ''))}</a> <small class="muted">${esc(formatPhone(c.wa_id ?? ''))}</small>`
+        : esc(c.nome_informado || c.lead_nome || '')
+      : esc(c.nome_informado ?? '') || '<span class="muted">Sem WhatsApp</span>';
+    const apto = c.apto ?? (c.unidade_informada ? `${c.unidade_informada} <small class="muted">(não achado na lista)</small>` : '');
+    const resp = [c.resp_nome, c.responsavel_externo].filter(Boolean).map(esc).join(' · ') || '<span class="muted">Ninguém ainda</span>';
+    const kv = (k: string, v: string) => (v ? `<div>${k}</div><div>${v}</div>` : '');
+    const linha = eventos
+      .map(
+        (e) => `<li><div class="row"><b class="grow">${esc(e.texto)}</b><small class="muted">${dataHora(e.criado_em)}</small></div>
+<small class="muted">${[e.nome, e.tipo === 'nota' ? 'nota interna' : '', e.avisou_morador ? '✓ morador avisado' : ''].filter(Boolean).map(esc).join(' · ')}</small></li>`,
+      )
+      .join('');
+    const fechado = c.status === 'concluido' || c.status === 'cancelado';
+    const avisar = c.lead_id
+      ? `<label class="check"><input type="checkbox" name="avisar" value="1" checked> Avisar o morador no WhatsApp<small class="muted">Fora das 24h após a última mensagem dele, vai pelo modelo aprovado <b>${esc(config.CHAMADO_TEMPLATE)}</b> (sem o recado).</small></label>`
+      : '';
+    const construtora =
+      c.area === 'unidade' && c.status !== 'construtora' && !fechado
+        ? `<form method="post" action="/painel/chamados/${c.id}/status" class="card"><input type="hidden" name="status" value="construtora">
+<p style="margin-top:0">Problema dentro do apartamento: quem resolve é a assistência técnica da construtora (<a href="${esc(config.CONDOMINIO_PORTAL_CONSTRUTORA)}" target="_blank" rel="noopener">portal</a>).</p>
+${avisar}<button class="sec">${icon('swap')} Enviar para a construtora</button></form>`
+        : '';
+    const body = `<div class="wrap stack">
+<a href="/painel/chamados" class="muted">${icon('back')} Chamados</a>
+<div><h1>${esc(c.categoria)}</h1>
+<p style="margin:6px 0 0"><span class="chip st-${esc(c.status)}">${esc(nomeStatus(c.status))}</span><span class="chip">${c.urgencia === 'alta' ? '<b class="urg">Urgência alta</b>' : `Urgência ${esc(nomeUrgencia(c.urgencia).toLowerCase())}`}</span><span class="chip">${c.area === 'unidade' ? 'Dentro do apartamento' : 'Área comum'}</span><span class="chip">Protocolo ${esc(c.protocolo)}</span></p></div>
+${flash(req.query)}
+<div class="cdet">
+<div class="stack">
+<div class="card"><div class="kv">${kv('Morador', morador)}${kv('Apartamento', apto)}${kv('Local', esc(c.local ?? ''))}${kv('Aberto em', `${dataHora(c.criado_em)} <small class="muted">${c.origem === 'painel' ? 'pela equipe' : 'pelo WhatsApp'}</small>`)}${kv('Responsável', resp)}${c.concluido_em ? kv('Concluído em', dataHora(c.concluido_em)) : ''}</div>
+${c.descricao ? `<p style="white-space:pre-wrap;margin:14px 0 0">${esc(c.descricao)}</p>` : ''}</div>
+<div class="card"><h2 style="margin-top:0">Histórico</h2><ul class="tl">${linha}</ul></div>
+</div>
+<div class="stack">
+<form method="post" action="/painel/chamados/${c.id}/status" class="card"><h2 style="margin-top:0">Situação</h2>
+<select name="status">${STATUS.map(([k, n]) => `<option value="${k}" ${k === c.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
+<label>Recado para o morador (opcional)</label><textarea name="recado" maxlength="1000" placeholder="Ex.: O técnico do elevador vem amanhã de manhã."></textarea>
+${avisar}<button>Salvar</button></form>
+${construtora}
+<form method="post" action="/painel/chamados/${c.id}/responsavel" class="card"><h2 style="margin-top:0">Responsável</h2>
+<select name="usuario"><option value="">— Ninguém da equipe —</option>${equipe.map((u) => `<option value="${u.id}" ${u.id === c.responsavel_id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+<label>Ou alguém de fora</label><input name="externo" value="${esc(c.responsavel_externo ?? '')}" placeholder="Ex.: Empresa do elevador" maxlength="120">
+<div class="row" style="margin-top:10px"><button class="sec">Salvar</button></div></form>
+<form method="post" action="/painel/chamados/${c.id}/nota" class="card notaform"><h2 style="margin-top:0">Nota interna</h2>
+<textarea name="texto" maxlength="2000" required placeholder="Só a equipe vê."></textarea>
+<div class="row" style="margin-top:10px"><button class="sec">Anotar</button></div></form>
+</div></div></div>`;
+    return render(req, reply, { title: `Chamado ${c.protocolo}`, active: 'chamados', body });
+  });
+
+  app.post<{ Params: { id: string }; Body: Record<string, string> }>('/painel/chamados/:id/status', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const c = await getChamado(int(req.params.id) ?? 0);
+    if (!c) return reply.code(404).type('text/plain').send('Chamado não encontrado.');
+    const b = req.body ?? {};
+    const status = String(b.status ?? '');
+    if (!STATUS.some(([k]) => k === status)) return back(reply, voltarChamado(c.id), { erro: 'Escolha a situação.' });
+    const r = await mudarStatus(c.id, status, { usuarioId: req.usuario!.id, avisar: b.avisar === '1', recado: String(b.recado ?? '') });
+    if (!r.mudou && !r.avisou && !r.erro) return back(reply, voltarChamado(c.id), { ok: 'Nada mudou.' });
+    if (r.erro) return back(reply, voltarChamado(c.id), { erro: `${r.mudou ? `Agora: ${nomeStatus(status)}. ` : ''}O morador não foi avisado: ${r.erro}.` });
+    return back(reply, voltarChamado(c.id), { ok: `${r.mudou ? `Agora: ${nomeStatus(status)}.` : 'Recado enviado.'}${r.avisou ? ' Morador avisado no WhatsApp.' : ''}` });
+  });
+
+  app.post<{ Params: { id: string }; Body: Record<string, string> }>('/painel/chamados/:id/responsavel', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const c = await getChamado(int(req.params.id) ?? 0);
+    if (!c) return reply.code(404).type('text/plain').send('Chamado não encontrado.');
+    const uid = int(req.body?.usuario);
+    const existe = uid ? await query("SELECT 1 FROM usuarios WHERE id = $1 AND ativo AND papel <> 'agente'", [uid]).then((r) => r.length > 0) : false;
+    const mudou = await definirResponsavel(c.id, existe ? uid : null, String(req.body?.externo ?? ''), req.usuario!.id);
+    return back(reply, voltarChamado(c.id), { ok: mudou ? 'Responsável salvo.' : 'Nada mudou.' });
+  });
+
+  app.post<{ Params: { id: string }; Body: Record<string, string> }>('/painel/chamados/:id/nota', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const c = await getChamado(int(req.params.id) ?? 0);
+    if (!c) return reply.code(404).type('text/plain').send('Chamado não encontrado.');
+    const ok = await anotar(c.id, String(req.body?.texto ?? ''), req.usuario!.id);
+    return back(reply, voltarChamado(c.id), ok ? { ok: 'Nota salva.' } : { erro: 'Escreva a nota.' });
   });
 
   app.get<{ Querystring: Record<string, string> }>('/painel/moradores', async (req, reply) => {
