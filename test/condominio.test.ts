@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   process.env.PERFIL = 'condominio';
   process.env.WA_FLOW_CHAMADO_ID = '1234567890';
+  process.env.WA_FLOW_VAGA_ID = '2222222222';
+  process.env.WA_FLOW_CADASTRO_ID = '3333333333';
 });
 
 import { pool, query, one } from '../src/db.js';
@@ -385,5 +387,151 @@ describe('chamados', () => {
     res = await app.inject({ method: 'POST', url: '/painel/chamados', headers, payload: 'categoria=Elevador&descricao=' });
     expect(msg(res)).toContain('Conte o que aconteceu');
     expect((await get('/painel/chamados/99999')).statusCode).toBe(404);
+  });
+});
+
+// ---- Etapa 4: vaga pelo WhatsApp e cadastro do morador ----
+import { lerCadastro, lerVaga, tipoFormulario } from '../src/crm/moradores.js';
+
+const texto = (body: string) => ({ type: 'text', text: { body } });
+const contaTypebot = async (n: number) => vi.waitFor(() => expect(typebotChamadas).toBe(n));
+
+describe('vaga pelo WhatsApp', () => {
+  it('separa os formulários e entende torre e apartamento', () => {
+    expect(tipoFormulario({ token: 'vaga-5562900000000', dados: { torre: 'A', apto: '302' } })).toBe('vaga');
+    expect(tipoFormulario({ token: '', dados: { torre: 'A', apto: '302' } })).toBe('vaga');
+    expect(tipoFormulario({ token: 'cadastro-1', dados: { nome: 'x' } })).toBe('cadastro');
+    expect(tipoFormulario({ token: '', dados: { categoria: 'Elevador' } })).toBe('chamado');
+    expect(lerVaga({ token: 'vaga', dados: { torre: '1_Torre_B', apto: '1203' } })).toEqual({ torre: 'B', numero: '1203' });
+    expect(lerVaga({ token: 'vaga', dados: { torre: 'A', apto: 'apto 302' } })).toEqual({ torre: 'A', numero: '302' });
+    expect(lerCadastro({ token: 'cadastro', dados: { nome: ' Ana ', torre: 'B', andar: '12', final: '8', vinculo: '1_Inquilino' } })).toEqual({
+      nome: 'Ana',
+      apto: { torre: 'B', numero: '1208' },
+      vinculo: 'inquilino',
+    });
+  });
+
+  it('responde a vaga do apartamento com o que está em Moradores, sem bot nem cadastro', async () => {
+    await query("UPDATE unidades SET vaga = '42', vaga_pavimento = 'Subsolo', vaga_tipo = 'Coberta' WHERE torre = 'A' AND numero = '302'");
+    typebotChamadas = 0;
+    await receber('5562944443333', formulario({ flow_token: 'vaga-5562944443333', torre: 'A', apto: '302' }));
+    let out = await saidas('5562944443333');
+    expect(out).toHaveLength(1);
+    expect(out[0].texto).toContain('Torre A · Apto 302');
+    expect(out[0].texto).toContain('*Vaga:* 42\n*Pavimento:* Subsolo\n*Tipo:* Coberta');
+    const entrada = await one<{ texto: string }>("SELECT m.texto FROM mensagens m JOIN leads l ON l.id = m.lead_id WHERE l.wa_id = '5562944443333' AND m.direcao = 'entrada'");
+    expect(entrada!.texto).toBe('🚗 Consulta de vaga: Torre A · Apto 302');
+
+    await receber('5562944443333', formulario({ flow_token: 'vaga-5562944443333', torre: 'B', apto: '1305' }));
+    out = await saidas('5562944443333');
+    expect(out[1].texto).toContain('Não encontrei o apartamento 1305 na Torre B');
+    await query("UPDATE unidades SET vaga = NULL WHERE torre = 'B' AND numero = '101'");
+    await receber('5562944443333', formulario({ flow_token: 'vaga-5562944443333', torre: 'B', apto: '101' }));
+    expect((await saidas('5562944443333'))[2].texto).toContain('ainda não está cadastrada');
+    expect(typebotChamadas).toBe(0);
+  });
+
+  it('botão "Vaga de Garagem" manda o formulário antes da resposta do bot', async () => {
+    typebotChamadas = 0;
+    await receber('5562944443333', { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'b1', title: 'Vaga de Garagem' } } });
+    await contaTypebot(1);
+    await vi.waitFor(async () => expect((await saidas('5562944443333')).length).toBe(5));
+    const out = (await saidas('5562944443333')).slice(3);
+    expect(out[0]).toMatchObject({ tipo: 'interactive', direcao: 'automacao' });
+    expect(out[0].texto).toContain('[formulário: Consultar vaga]');
+    expect(out.some((o) => o.texto.includes('Fazer cadastro'))).toBe(false);
+  });
+});
+
+describe('cadastro do morador', () => {
+  const WA = '5562977776666';
+  const pedidos = async () => (await saidas(WA)).filter((o) => /\[formulário: (Fazer|Corrigir) cadastro\]/.test(o.texto));
+
+  it('primeira conversa: cadastro antes do menu, uma vez só, e lembrete depois de 7 dias (no máximo 3)', async () => {
+    typebotChamadas = 0;
+    await receber(WA, texto('Oi'));
+    await contaTypebot(1);
+    await vi.waitFor(async () => expect((await saidas(WA)).length).toBe(2));
+    let out = await saidas(WA);
+    expect(out[0]).toMatchObject({ tipo: 'interactive', direcao: 'automacao' });
+    expect(out[0].texto).toContain('cadastro rápido');
+    expect(out[0].texto).toContain('o menu vem logo abaixo');
+    expect(out[1].texto).toContain('Toque em Abrir formulário');
+
+    await receber(WA, texto('Boa tarde'));
+    await contaTypebot(2);
+    expect(await pedidos()).toHaveLength(1);
+
+    await query("UPDATE leads SET cadastro_pedido_em = now() - interval '8 days' WHERE wa_id = $1", [WA]);
+    await receber(WA, texto('Olá'));
+    await contaTypebot(3);
+    out = await pedidos();
+    expect(out).toHaveLength(2);
+    expect(out[1].texto).toContain('Lembrete');
+
+    await query("UPDATE leads SET cadastro_pedido_em = now() - interval '8 days' WHERE wa_id = $1", [WA]);
+    await receber(WA, texto('Olá'));
+    await contaTypebot(4);
+    await query("UPDATE leads SET cadastro_pedido_em = now() - interval '8 days' WHERE wa_id = $1", [WA]);
+    await receber(WA, texto('Olá'));
+    await contaTypebot(5);
+    expect(await pedidos()).toHaveLength(3);
+  });
+
+  it('conversa com dono não recebe cadastro', async () => {
+    const admin = await one<{ id: number }>("SELECT id FROM usuarios WHERE usuario = 'admin'");
+    await query("INSERT INTO leads (wa_id, responsavel_id) VALUES ('5562966665555', $1)", [admin!.id]);
+    await receber('5562966665555', texto('Oi'));
+    expect(await saidas('5562966665555')).toHaveLength(0);
+  });
+
+  it('formulário de cadastro liga ao apartamento como "a confirmar"; apartamento errado pede para corrigir', async () => {
+    typebotChamadas = 0;
+    await receber(WA, formulario({ flow_token: `cadastro-${WA}`, nome: 'Carla', torre: 'A', andar: '13', final: '2', vinculo: 'inquilino' }));
+    let out = await saidas(WA);
+    expect(out.at(-1)!.texto).toContain('Não encontrei o apartamento 1302 na Torre A');
+    expect(out.at(-1)!.texto).toContain('[formulário: Corrigir cadastro]');
+    expect((await one<{ unidade_id: number | null }>('SELECT unidade_id FROM leads WHERE wa_id = $1', [WA]))!.unidade_id).toBeNull();
+
+    await receber(WA, formulario({ flow_token: `cadastro-${WA}`, nome: 'Carla Dias', torre: 'A', andar: '3', final: '2', vinculo: 'inquilino' }));
+    out = await saidas(WA);
+    expect(out.at(-1)!.texto).toBe('Obrigado, Carla! Cadastro recebido: Torre A · Apto 302 (Inquilino). A administração vai conferir e confirmar.');
+    expect(typebotChamadas).toBe(0);
+    const lead = await one<{ id: number; nome: string; apto: string; vinculo: string; unidade_confirmada_em: Date | null }>(
+      "SELECT l.id, l.nome, u.torre || ' ' || u.numero AS apto, l.vinculo, l.unidade_confirmada_em FROM leads l JOIN unidades u ON u.id = l.unidade_id WHERE l.wa_id = $1",
+      [WA],
+    );
+    expect(lead).toMatchObject({ nome: 'Carla Dias', apto: 'A 302', vinculo: 'inquilino', unidade_confirmada_em: null });
+    const entrada = await one<{ texto: string }>("SELECT m.texto FROM mensagens m WHERE m.lead_id = $1 AND m.direcao = 'entrada' ORDER BY id DESC LIMIT 1", [lead!.id]);
+    expect(entrada!.texto).toBe('🪪 Cadastro: Carla Dias · Torre A · Apto 302 · Inquilino');
+
+    // Já tem apartamento: não pede mais cadastro.
+    await query("UPDATE leads SET cadastro_pedido_em = now() - interval '30 days', cadastro_pedidos = 0 WHERE id = $1", [lead!.id]);
+    const antes = (await pedidos()).length;
+    await receber(WA, texto('Oi de novo'));
+    await contaTypebot(1);
+    expect(await pedidos()).toHaveLength(antes);
+  });
+
+  it('a equipe confirma em Moradores e pela ficha; a equipe ligando já fica confirmado', async () => {
+    const lead = await one<{ id: number }>('SELECT id FROM leads WHERE wa_id = $1', [WA]);
+    let pag = await get('/painel/moradores');
+    expect(pag.body).toContain('Cadastros para confirmar');
+    expect(pag.body).toContain('a confirmar');
+    expect(pag.body).toContain(`/painel/leads/${lead!.id}/confirmar`);
+    expect((await get(`/painel/conversas?lead=${lead!.id}`)).body).toContain('falta confirmar');
+
+    const res = await app.inject({ method: 'POST', url: `/painel/leads/${lead!.id}/confirmar`, headers, payload: 'voltar=/painel/moradores' });
+    expect(decodeURIComponent(String(res.headers.location))).toContain('Apartamento confirmado');
+    expect((await one<{ c: Date | null }>('SELECT unidade_confirmada_em AS c FROM leads WHERE id = $1', [lead!.id]))!.c).not.toBeNull();
+    expect(await one("SELECT texto FROM atividades WHERE lead_id = $1 ORDER BY id DESC LIMIT 1", [lead!.id])).toEqual({ texto: 'Apartamento confirmado: A 302' });
+    pag = await get('/painel/moradores');
+    expect(pag.body).not.toContain(`/painel/leads/${lead!.id}/confirmar`);
+
+    // Cadastro de novo, para outro apartamento: volta a ficar a confirmar. A equipe salvando pela ficha confirma.
+    await receber(WA, formulario({ flow_token: `cadastro-${WA}`, nome: 'Carla Dias', torre: 'B', andar: '1', final: '1', vinculo: 'proprietario' }));
+    expect((await one<{ c: Date | null }>('SELECT unidade_confirmada_em AS c FROM leads WHERE id = $1', [lead!.id]))!.c).toBeNull();
+    await app.inject({ method: 'POST', url: `/painel/leads/${lead!.id}/unidade`, headers, payload: 'unidade=B+101&vinculo=proprietario' });
+    expect((await one<{ c: Date | null }>('SELECT unidade_confirmada_em AS c FROM leads WHERE id = $1', [lead!.id]))!.c).not.toBeNull();
   });
 });

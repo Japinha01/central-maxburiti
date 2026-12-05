@@ -39,15 +39,41 @@ export const unidadePorTexto = async (texto: string) => {
   return u ? one<Unidade>('SELECT id, torre, numero FROM unidades WHERE torre = $1 AND numero = $2', [u.torre, u.numero]) : undefined;
 };
 
-/** Liga (ou desliga, com unidadeId null) o contato a um apartamento e registra na linha do tempo. */
-export async function vincularMorador(leadId: number, unidadeId: number | null, vinculo: string | null, usuarioId?: number) {
+/**
+ * Liga (ou desliga, com unidadeId null) o contato a um apartamento e registra na linha do tempo.
+ * confirmado = feito pela equipe (ficha, lista, planilha). O cadastro feito pelo próprio morador no WhatsApp
+ * passa confirmado = false e fica "a confirmar" até a equipe confirmar em Moradores.
+ */
+export async function vincularMorador(leadId: number, unidadeId: number | null, vinculo: string | null, usuarioId?: number, confirmado = true) {
   const v = unidadeId && VINCULOS.some(([k]) => k === vinculo) ? vinculo : null;
-  const antes = await one<{ unidade_id: number | null; vinculo: string | null }>('SELECT unidade_id, vinculo FROM leads WHERE id = $1', [leadId]);
-  if (!antes || (antes.unidade_id === unidadeId && antes.vinculo === v)) return;
-  await query('UPDATE leads SET unidade_id = $2, vinculo = $3, atualizado_em = now() WHERE id = $1', [leadId, unidadeId, v]);
+  const antes = await one<{ unidade_id: number | null; vinculo: string | null; unidade_confirmada_em: Date | null }>(
+    'SELECT unidade_id, vinculo, unidade_confirmada_em FROM leads WHERE id = $1',
+    [leadId],
+  );
+  if (!antes) return;
+  const mesmaUnidade = antes.unidade_id === unidadeId;
+  const confirmadaEm = !unidadeId ? null : mesmaUnidade && antes.unidade_confirmada_em ? antes.unidade_confirmada_em : confirmado ? new Date() : null;
+  if (mesmaUnidade && antes.vinculo === v && (antes.unidade_confirmada_em ?? null) === confirmadaEm) return;
+  await query('UPDATE leads SET unidade_id = $2, vinculo = $3, unidade_confirmada_em = $4, atualizado_em = now() WHERE id = $1', [leadId, unidadeId, v, confirmadaEm]);
   const u = unidadeId ? await one<Unidade>('SELECT id, torre, numero FROM unidades WHERE id = $1', [unidadeId]) : undefined;
-  await logActivity(leadId, 'unidade', u ? `Apartamento: ${u.torre} ${u.numero}${v ? ` (${nomeVinculo(v)})` : ''}` : 'Tirado do apartamento', undefined, usuarioId);
+  const texto = !u
+    ? 'Tirado do apartamento'
+    : mesmaUnidade && antes.vinculo === v && !antes.unidade_confirmada_em
+      ? `Apartamento confirmado: ${u.torre} ${u.numero}`
+      : `Apartamento: ${u.torre} ${u.numero}${v ? ` (${nomeVinculo(v)})` : ''}${confirmadaEm ? '' : ' · cadastro pelo WhatsApp, falta confirmar'}`;
+  await logActivity(leadId, 'unidade', texto, undefined, usuarioId);
 }
+
+/** A equipe confirma o apartamento que o morador informou no cadastro. */
+export async function confirmarCadastro(leadId: number, usuarioId?: number) {
+  const l = await one<{ unidade_id: number | null; vinculo: string | null }>('SELECT unidade_id, vinculo FROM leads WHERE id = $1 AND unidade_confirmada_em IS NULL', [leadId]);
+  if (!l?.unidade_id) return false;
+  await vincularMorador(leadId, l.unidade_id, l.vinculo, usuarioId, true);
+  return true;
+}
+
+/** Apartamento confirmado pela equipe: só esses recebem informação sensível (ex.: senha do Wi-Fi, etapa 6). */
+export const moradorConfirmado = (l: { unidade_id?: number | null; unidade_confirmada_em?: Date | null }) => !!l.unidade_id && !!l.unidade_confirmada_em;
 
 /** Cria os apartamentos que faltam (torres × andares × aptos por andar). Não mexe nos que já existem. */
 export async function gerarUnidades(): Promise<number> {
@@ -97,7 +123,7 @@ const lerArea = (v: string) => {
   return Number.isFinite(n) && n > 0 && n < 10000 ? Math.round(n * 100) / 100 : null;
 };
 
-const lerVinculo = (v: string) => {
+export const lerVinculo = (v: string) => {
   const s = semAcento(v);
   if (!s) return null;
   if (s.startsWith('propri') || s.startsWith('dono')) return 'proprietario';

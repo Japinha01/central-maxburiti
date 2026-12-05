@@ -4,7 +4,7 @@ import { condominio } from '../perfil.js';
 import { formatPhone } from '../crm/leads.js';
 import { back, int, render, requireAdmin } from './common.js';
 import { lerPlanilha } from '../crm/planilha.js';
-import { gerarUnidades, importarVagas, nomeVinculo, unidadePorTexto, vincularMorador, VINCULOS } from '../crm/unidades.js';
+import { confirmarCadastro, gerarUnidades, importarVagas, nomeVinculo, unidadePorTexto, vincularMorador, VINCULOS } from '../crm/unidades.js';
 import { podeVerLead } from './routes.js';
 import { esc, flash, hora, icon } from './ui.js';
 import {
@@ -38,7 +38,7 @@ interface UnidadeLinha {
   vaga: string | null;
   vaga_pavimento: string | null;
   vaga_tipo: string | null;
-  moradores: { id: number; nome: string; vinculo: string | null }[];
+  moradores: { id: number; nome: string; vinculo: string | null; confirmado: boolean }[];
 }
 
 export const opcoesVinculo = (atual: string | null) =>
@@ -242,7 +242,7 @@ ${construtora}
     const termo = `%${q}%`;
     const unidades = await query<UnidadeLinha>(
       `SELECT u.id, u.torre, u.numero, u.vaga, u.vaga_pavimento, u.vaga_tipo,
-        COALESCE(json_agg(json_build_object('id', l.id, 'nome', COALESCE(l.nome, l.nome_perfil, l.wa_id), 'vinculo', l.vinculo) ORDER BY l.nome) FILTER (WHERE l.id IS NOT NULL), '[]') AS moradores
+        COALESCE(json_agg(json_build_object('id', l.id, 'nome', COALESCE(l.nome, l.nome_perfil, l.wa_id), 'vinculo', l.vinculo, 'confirmado', l.unidade_confirmada_em IS NOT NULL) ORDER BY l.nome) FILTER (WHERE l.id IS NOT NULL), '[]') AS moradores
        FROM unidades u LEFT JOIN leads l ON l.unidade_id = u.id AND l.bloqueado_em IS NULL
        WHERE $1 = '' OR u.torre || ' ' || u.numero ILIKE $2 OR u.numero ILIKE $2 OR u.vaga ILIKE $2 OR l.nome ILIKE $2 OR l.nome_perfil ILIKE $2 OR l.wa_id LIKE $2
        GROUP BY u.id ORDER BY u.torre, length(u.numero), u.numero`,
@@ -255,16 +255,39 @@ ${construtora}
        ORDER BY ultima_msg_em DESC NULLS LAST, id DESC LIMIT 200`,
       [admin, req.usuario!.id],
     );
+    // Cadastros que o morador fez pelo WhatsApp e a equipe ainda não confirmou.
+    const aConfirmar = await query<{ id: number; nome: string | null; nome_perfil: string | null; wa_id: string; vinculo: string | null; apto: string; cadastro_em: Date | null }>(
+      `SELECT l.id, l.nome, l.nome_perfil, l.wa_id, l.vinculo, u.torre || ' ' || u.numero AS apto,
+         (SELECT max(a.criado_em) FROM atividades a WHERE a.lead_id = l.id AND a.tipo = 'unidade') AS cadastro_em
+       FROM leads l JOIN unidades u ON u.id = l.unidade_id
+       WHERE l.unidade_confirmada_em IS NULL AND l.bloqueado_em IS NULL AND ($1 OR l.responsavel_id IS NULL OR l.responsavel_id = $2)
+       ORDER BY l.atualizado_em DESC LIMIT 200`,
+      [admin, req.usuario!.id],
+    );
     const comMorador = unidades.filter((u) => u.moradores.length).length;
     const morador = (m: UnidadeLinha['moradores'][number]) =>
-      `<a href="/painel/conversas?lead=${m.id}">${esc(m.nome)}</a>${m.vinculo ? ` <small class="muted">${esc(nomeVinculo(m.vinculo) ?? '')}</small>` : ''}`;
+      `<a href="/painel/conversas?lead=${m.id}">${esc(m.nome)}</a>${m.vinculo ? ` <small class="muted">${esc(nomeVinculo(m.vinculo) ?? '')}</small>` : ''}${m.confirmado ? '' : ' <span class="chip">a confirmar</span>'}`;
     const linhas = unidades
       .map(
         (u) => `<tr><td>${esc(u.torre)}</td><td>${esc(u.numero)}</td><td>${u.moradores.map(morador).join('<br>') || '<span class="muted">—</span>'}</td>
 <td>${esc(u.vaga ?? '')}</td><td>${esc(u.vaga_pavimento ?? '')}</td><td>${esc(u.vaga_tipo ?? '')}</td></tr>`,
       )
       .join('');
-    const quem = (l: (typeof semUnidade)[number]) => l.nome || l.nome_perfil || formatPhone(l.wa_id);
+    const quem = (l: { nome: string | null; nome_perfil: string | null; wa_id: string }) => l.nome || l.nome_perfil || formatPhone(l.wa_id);
+    const confirmar = aConfirmar.length
+      ? `<div class="card"><h2 style="margin-top:0">Cadastros para confirmar <span class="chip">${aConfirmar.length}</span></h2>
+<p class="muted" style="margin:0 0 10px"><small>O morador informou o apartamento pelo WhatsApp. Confira e confirme. Só quem está confirmado recebe informação sensível, como a senha do Wi-Fi.</small></p>
+${aConfirmar
+  .map(
+    (l) => `<div class="row" style="flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)">
+<a class="grow" style="min-width:160px" href="/painel/conversas?lead=${l.id}">${esc(quem(l))}<br><small class="muted">${esc(formatPhone(l.wa_id))}${l.cadastro_em ? ` · ${esc(hora(l.cadastro_em))}` : ''}</small></a>
+<span><b>Apto ${esc(l.apto)}</b>${l.vinculo ? ` <small class="muted">${esc(nomeVinculo(l.vinculo) ?? '')}</small>` : ''}</span>
+<form method="post" action="/painel/leads/${l.id}/confirmar"><input type="hidden" name="voltar" value="/painel/moradores"><button class="sm">Confirmar</button></form>
+<form method="post" action="/painel/leads/${l.id}/unidade"><input type="hidden" name="unidade" value=""><input type="hidden" name="voltar" value="/painel/moradores"><button class="sec sm" title="Tira a pessoa deste apartamento">Não é deste apto</button></form>
+</div>`,
+  )
+  .join('')}</div>`
+      : '';
     const ligar = semUnidade.length
       ? `<div class="card"><h2 style="margin-top:0">Contatos sem apartamento <span class="chip">${semUnidade.length}${semUnidade.length === 200 ? '+' : ''}</span></h2>
 <p class="muted" style="margin:0 0 10px"><small>Diga de qual apartamento é cada pessoa. Ex.: A 302.</small></p>
@@ -294,6 +317,7 @@ ${unidades.length ? '' : `<form method="post" action="/painel/moradores/gerar" s
     const body = `<div class="wrap stack">
 <div><h1>Moradores</h1><p class="muted" style="margin:4px 0 0">Apartamentos, vagas de garagem e quem fala pelo WhatsApp.</p></div>
 ${flash(req.query)}
+${confirmar}
 ${ligar}
 <div class="card">
 <form method="get" action="/painel/moradores" class="search" style="margin-bottom:10px">${icon('search')}<input name="q" value="${esc(q)}" placeholder="Buscar por nome, torre, apartamento ou vaga"></form>
@@ -343,6 +367,17 @@ ${importar}
     if (!requireAdmin(req, reply)) return;
     const n = await gerarUnidades();
     return back(reply, '/painel/moradores', { ok: `${n} apartamento(s) criado(s). As vagas entram depois pela planilha.` });
+  });
+
+  /** Confirma o apartamento que o morador informou no cadastro pelo WhatsApp. */
+  app.post<{ Params: { id: string }; Body: Record<string, string> }>('/painel/leads/:id/confirmar', async (req, reply) => {
+    if (!condominio) return reply.redirect('/painel/inicio', 303);
+    const id = int(req.params.id);
+    const lead = id ? await query<{ id: number; responsavel_id: number | null }>('SELECT id, responsavel_id FROM leads WHERE id = $1', [id]).then((r) => r[0]) : undefined;
+    if (!lead || !podeVerLead(lead, req.usuario!)) return reply.code(404).type('text/plain').send('Não encontrado.');
+    const voltar = req.body?.voltar === '/painel/moradores' ? '/painel/moradores' : `/painel/conversas?lead=${lead.id}`;
+    const ok = await confirmarCadastro(lead.id, req.usuario!.id);
+    return back(reply, voltar, ok ? { ok: 'Apartamento confirmado.' } : { erro: 'Nada para confirmar.' });
   });
 
   /** Liga o contato ao apartamento (pela ficha da conversa ou pela lista de contatos sem apartamento). */
