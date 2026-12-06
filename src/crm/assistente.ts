@@ -60,13 +60,29 @@ export interface BaseCondominio {
   conhecimento: string | null;
   wifiRede: string;
   wifiSenha: string;
-  /** "Falar com…" do menu que vira transferência para a equipe, um por linha. Os outros contatos vão como link do WhatsApp. */
-  paraEquipe: string;
+  /** Contatos dos "Falar com…" do menu, alteráveis na tela Assistente. */
+  contatos: ContatoMenu[];
 }
 
-export const PARA_EQUIPE_PADRAO = ['Síndico', 'Subsíndico', 'Administração', 'Zelador', 'Jurídico', 'Financeiro', 'Portaria'].join('\n');
+/**
+ * Um "Falar com…" do menu. equipe = a conversa passa para a equipe na Central; link = o morador recebe o link do WhatsApp
+ * (com o telefone daqui ou, se vazio, o que está no Typebot). alertar = a equipe recebe aviso no painel e push.
+ */
+export interface ContatoMenu {
+  nome: string;
+  telefone: string;
+  destino: 'equipe' | 'link';
+  alertar: boolean;
+}
 
-const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '', paraEquipe: PARA_EQUIPE_PADRAO };
+const eq = (nome: string): ContatoMenu => ({ nome, telefone: '', destino: 'equipe', alertar: true });
+const lk = (nome: string): ContatoMenu => ({ nome, telefone: '', destino: 'link', alertar: false });
+export const CONTATOS_PADRAO: ContatoMenu[] = [
+  ...['Síndico', 'Subsíndico', 'Administração', 'Zelador', 'Jurídico', 'Financeiro', 'Portaria'].map(eq),
+  ...['Portaria remota', 'Nayane', 'Responsável pelo app Support', 'Caio', 'Roni', 'Walisson'].map(lk),
+];
+
+const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '', contatos: CONTATOS_PADRAO };
 
 export async function getBase(): Promise<BaseCondominio> {
   return { ...BASE_VAZIA, ...(await getSetting<Partial<BaseCondominio>>('condominio_base', {})) };
@@ -151,32 +167,48 @@ export function nomeSetor(nome: string): string {
 const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /**
- * Para onde vai o cartão do Typebot: os setores da lista "vão para a equipe" (e contato sem telefone) viram transferência;
- * os outros (fornecedores, portaria remota…) vão como link do WhatsApp, e o menu segue normal.
+ * Para onde vai o cartão do Typebot, conforme o contato cadastrado no painel (pelo nome, sem acento e sem espaço).
+ * Contato não cadastrado vai como link se o Typebot tiver o telefone; senão, para a equipe com alerta.
+ * Link sem telefone (nem no painel, nem no Typebot) também vai para a equipe.
  */
-export async function destinoCartao(c: { nome: string; telefone: string }): Promise<'equipe' | 'link'> {
-  const lista = (await getBase()).paraEquipe.split(/\n|,/).map(chave).filter(Boolean);
-  if (lista.includes(chave(nomeSetor(c.nome))) || lista.includes(chave(c.nome))) return 'equipe';
-  return c.telefone.length >= 10 ? 'link' : 'equipe';
+export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: 'equipe' | 'link'; nome: string; telefone: string; alertar: boolean }> {
+  const chaves = [chave(c.nome), chave(nomeSetor(c.nome))];
+  const cad = (await getBase()).contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
+  const nome = cad?.nome || nomeSetor(c.nome);
+  const telefone = (cad?.telefone || c.telefone).replace(/\D/g, '');
+  const alertar = cad ? cad.alertar : true;
+  if ((cad?.destino ?? 'link') === 'link' && telefone.length >= 10) return { destino: 'link', nome, telefone, alertar };
+  return { destino: 'equipe', nome, telefone, alertar };
 }
 
 /** Texto do contato que vai como link (substitui o vCard que o Make montava). */
-export const textoLinkContato = (c: { nome: string; telefone: string }) => `📞 *${nomeSetor(c.nome)}*\nToque para conversar no WhatsApp: https://wa.me/${c.telefone}`;
+export const textoLinkContato = (c: { nome: string; telefone: string }) => `📞 *${c.nome}*\nToque para conversar no WhatsApp: https://wa.me/${c.telefone}`;
+
+/** Aviso no painel (e push) para os administradores. */
+async function alertarEquipe(lead: Lead, texto: string, titulo: string) {
+  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' RETURNING usuario_id", [lead.id, texto]);
+  void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: rec.map((r) => r.usuario_id), titulo, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
+}
+
+/** Morador recebeu o link de um contato: fica registrado na conversa e, se marcado, a equipe é alertada. */
+export async function registrarLinkContato(lead: Lead, c: { nome: string; alertar: boolean }) {
+  const texto = `Recebeu pelo menu o contato de: ${c.nome}`;
+  await logActivity(lead.id, 'contato', texto);
+  if (c.alertar) await alertarEquipe(lead, texto, `${displayName(lead)} pediu contato`);
+}
 
 /**
  * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:
  * a conversa passa para a equipe, no mesmo número, e o bot e o assistente param de responder.
  */
-export async function transferirPorMenu(lead: Lead, cartao: string) {
-  const setor = nomeSetor(cartao);
+export async function transferirPorMenu(lead: Lead, setor: string, alertar = true) {
   const t = `Certo! Já chamei a equipe (${setor}). Alguém responde por aqui mesmo, nesta conversa.`;
   await enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
   await query('UPDATE leads SET repasse_pausado = true, atualizado_em = now() WHERE id = $1', [lead.id]);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   const texto = `Pediu pelo menu para falar com: ${setor}`;
   await logActivity(lead.id, 'transferencia', texto);
-  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' RETURNING usuario_id", [lead.id, texto]);
-  void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: rec.map((r) => r.usuario_id), titulo: `Na fila: ${displayName(lead)}`, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
+  if (alertar) await alertarEquipe(lead, texto, `Na fila: ${displayName(lead)}`);
 }
 
 // ---------------------------------------------------------------- contexto do morador para o assistente
