@@ -816,6 +816,26 @@ describe('etapa 6: assistente', () => {
     await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
   });
 
+  it('conversa pausada em que a equipe não fala há mais de 2 h: a IA responde na hora', async () => {
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=ligar' });
+    const l = await leadDe('5562933330002');
+    await query('UPDATE leads SET repasse_pausado = true WHERE id = $1', [l.id]);
+    await query("UPDATE mensagens SET criado_em = now() - interval '3 hours' WHERE lead_id = $1 AND direcao <> 'entrada'", [l.id]);
+    claudeCalls.length = 0;
+    roteiro = [resp([{ type: 'text', text: 'Oi de novo! Em que posso ajudar?' }])];
+    await receberTb('5562933330002', texto('bom dia, outra dúvida'));
+    await vi.waitFor(() => expect(claudeCalls).toHaveLength(1));
+    expect(await leadDe('5562933330002')).toMatchObject({ repasse_pausado: false, responsavel_id: null });
+    // equipe falou há pouco: continua só com a equipe
+    await query('UPDATE leads SET repasse_pausado = true WHERE id = $1', [l.id]);
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto) VALUES ($1, 'saida', 'text', 'Oi, aqui é a administração')", [l.id]);
+    claudeCalls.length = 0;
+    await receberTb('5562933330002', texto('obrigado'));
+    expect((await leadDe('5562933330002')).repasse_pausado).toBe(true);
+    expect(claudeCalls).toHaveLength(0);
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
+  });
+
   it('"Falar com…" do Typebot vira transferência na mesma conversa (sem cartão de contato) e links do Typebot chegam', () => {
     expect(lerCartaoTypebot('{"type":"contact","name":"SubSindico","phone":""}')).toEqual({ nome: 'SubSindico', telefone: '' });
     expect(lerCartaoTypebot('Olá {nome}')).toBeNull();

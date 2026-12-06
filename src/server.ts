@@ -20,6 +20,7 @@ import { pwaRoutes } from './painel/pwa.js';
 import { transmissoesRoutes } from './painel/transmissoes.js';
 import { condominioRoutes } from './painel/condominio.js';
 import { condominio } from './perfil.js';
+import { retomarConversaEncerrada } from './crm/retorno.js';
 import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
 import { BOTAO_VAGA, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
@@ -69,7 +70,10 @@ export async function processWebhook(
       if (chamado) m.text = resumoChamado(chamado);
       if (cadastro) m.text = resumoCadastro(cadastro);
       if (tipoForm === 'vaga') m.text = resumoVaga(lerVaga(m.formulario!));
-      const { lead, inserted } = await recordIncoming(m);
+      const rec = await recordIncoming(m);
+      const { inserted } = rec;
+      // Conversa pausada que já tinha acabado (equipe sem falar há horas): volta para o assistente na hora.
+      const lead = inserted && condominio && m.type !== 'reaction' ? await retomarConversaEncerrada(rec.lead) : rec.lead;
       if (inserted && chamado) {
         const c = await criarChamado({ ...chamado, leadId: lead.id, origem: 'whatsapp' });
         await confirmarAoMorador(lead, c);
