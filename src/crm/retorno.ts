@@ -33,6 +33,25 @@ export async function devolverAoAssistente(): Promise<number> {
   return leads.length;
 }
 
+/** Horas sem a equipe falar na conversa para ela ser considerada encerrada (a IA responde na hora). */
+export const HORAS_ENCERRADA = 2;
+
+/**
+ * Morador escreveu numa conversa pausada em que a equipe (ou a transferência) não fala há mais de HORAS_ENCERRADA:
+ * o atendimento já tinha acabado e alguém esqueceu de reativar. Volta para a fila na hora, sem esperar os minutos.
+ * Devolve o lead atualizado (ou o mesmo, se nada mudou).
+ */
+export async function retomarConversaEncerrada<T extends Lead>(lead: T): Promise<T> {
+  if (!(lead.repasse_pausado || lead.responsavel_id) || lead.bloqueado_em || lead.nao_lead_em) return lead;
+  if (minutosRetorno() <= 0 || !(await agenteAtivo())) return lead;
+  const r = await query<{ ultima: Date | null }>("SELECT max(criado_em) AS ultima FROM mensagens WHERE lead_id = $1 AND direcao <> 'entrada'", [lead.id]);
+  const ultima = r[0]?.ultima;
+  if (ultima && new Date(ultima).getTime() > Date.now() - HORAS_ENCERRADA * 3600_000) return lead;
+  await query('UPDATE leads SET repasse_pausado = false, responsavel_id = NULL, atualizado_em = now() WHERE id = $1', [lead.id]);
+  await logActivity(lead.id, 'repasse', `Assistente voltou: a equipe não falava na conversa havia mais de ${HORAS_ENCERRADA} h`);
+  return { ...lead, repasse_pausado: false, responsavel_id: null };
+}
+
 let timer: NodeJS.Timeout | undefined;
 export function iniciarRetorno(intervaloMs = 60_000) {
   if (timer || minutosRetorno() <= 0) return;
