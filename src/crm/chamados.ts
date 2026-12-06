@@ -276,3 +276,22 @@ export async function enviarFormularioChamado(lead: Lead) {
   );
   return true;
 }
+
+/**
+ * Fotos (e vídeos) que o morador mandou na conversa depois de abrir o chamado: do momento da abertura até o próximo
+ * chamado dele, a conclusão (mais 1 dia) ou 30 dias, o que vier primeiro. A confirmação pede "mande fotos nesta conversa".
+ */
+export async function fotosDoChamado(c: Pick<Chamado, 'id' | 'lead_id' | 'criado_em' | 'concluido_em'>) {
+  if (!c.lead_id) return [];
+  return query<{ id: number; tipo: string; texto: string | null; criado_em: Date }>(
+    `SELECT m.id, m.tipo, m.texto, m.criado_em FROM mensagens m
+     WHERE m.lead_id = $1 AND m.direcao = 'entrada' AND m.tipo IN ('image', 'video') AND m.midia_id IS NOT NULL
+       AND m.criado_em >= $2::timestamptz - interval '1 minute' -- a hora da mensagem vem da Meta, em segundos
+       AND m.criado_em < LEAST(
+         $2::timestamptz + interval '30 days',
+         COALESCE($3::timestamptz + interval '1 day', 'infinity'),
+         COALESCE((SELECT min(o.criado_em) FROM chamados o WHERE o.lead_id = $1 AND o.criado_em > $2 AND o.id <> $4), 'infinity'))
+     ORDER BY m.id LIMIT 24`,
+    [c.lead_id, c.criado_em, c.concluido_em ?? null, c.id],
+  );
+}
