@@ -638,7 +638,7 @@ describe('etapa 5: aviso para uma torre', () => {
 
 // ---- Etapa 6: assistente ----
 import { agenteTempos, atender, setAgenteClient } from '../src/crm/agente.js';
-import { CONHECIMENTO_PADRAO, lerCartaoTypebot, nomeSetor } from '../src/crm/assistente.js';
+import { CONHECIMENTO_PADRAO, destinoCartao, lerCartaoTypebot, nomeSetor } from '../src/crm/assistente.js';
 import { typebotPadrao } from '../src/crm/typebot.js';
 
 describe('etapa 6: assistente', () => {
@@ -782,11 +782,30 @@ describe('etapa 6: assistente', () => {
   });
 
   it('"Falar com…" do Typebot vira transferência na mesma conversa (sem cartão de contato) e links do Typebot chegam', () => {
-    expect(lerCartaoTypebot('{"type":"contact","name":"SubSindico","phone":""}')).toEqual({ nome: 'SubSindico' });
+    expect(lerCartaoTypebot('{"type":"contact","name":"SubSindico","phone":""}')).toEqual({ nome: 'SubSindico', telefone: '' });
     expect(lerCartaoTypebot('Olá {nome}')).toBeNull();
     expect(nomeSetor('SubSindico')).toBe('Subsíndico');
     expect(nomeSetor('PortariaRemota')).toBe('Portaria remota');
     expect(nomeSetor('Caio')).toBe('Caio');
+  });
+
+  it('"Falar com…": setores da lista vão para a equipe; fornecedores e portaria remota vão como link', async () => {
+    expect(await destinoCartao({ nome: 'Sindico', telefone: '556200000000' })).toBe('equipe');
+    expect(await destinoCartao({ nome: 'SubSindico', telefone: '' })).toBe('equipe');
+    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toBe('link');
+    expect(await destinoCartao({ nome: 'Caio', telefone: '556200000002' })).toBe('link');
+    expect(await destinoCartao({ nome: 'Caio', telefone: '' })).toBe('equipe');
+    // a lista é editável na tela Assistente
+    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: `acao=salvar&paraEquipe=${encodeURIComponent('Síndico\nPortaria remota')}` });
+    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toBe('equipe');
+    expect(await destinoCartao({ nome: 'Zelador', telefone: '556200000003' })).toBe('link');
+    expect((await get('/painel/bot')).body).toContain('Portaria remota');
+    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: 'acao=salvar&paraEquipe=' }); // vazio volta ao padrão
+
+    tbResposta = { sessionId: 's11', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Caio","phone":"55 62 0000-0002"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330005', botao('Falar c/ Caio'));
+    await vi.waitFor(async () => expect((await saidas('5562933330005')).at(-1)!.texto).toContain('https://wa.me/556200000002\n[opções: Voltar]'));
+    expect((await leadDe('5562933330005')).repasse_pausado).toBe(false);
   });
 
   it('Typebot: cartão de contato transfere para a equipe; redirecionamento manda o link', async () => {
