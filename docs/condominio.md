@@ -107,8 +107,12 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      como link se o Typebot tiver telefone (com alerta); link sem telefone vai para a equipe. Casa pelo nome sem acento/espaço.
    - **Links do Typebot**: blocos de redirecionamento (PDF do regulamento, apps, grupos, portal) chegam como link no WhatsApp.
    - Formulário automático da Central (ex.: cadastro) logo depois da mensagem do morador não impede a IA de responder.
-7. **Virada**: instância `maxburiti` na VPS, webhook da Meta apontado para ela, cenário do Make
-   **pausado (não apagado)** por 2–4 semanas como plano de volta.
+7. **Virada** ✅ (05/12/2026, 22:39 de Brasília): instância em `/opt/central-maxburiti` na VPS (porta 127.0.0.1:3110,
+   `deploy/maxburiti/instalar.sh`), https://maxburiti.japax01.com.br, webhook do app "Residencial Max Buriti" apontado para ela,
+   192 apartamentos com vagas e 115 telefones do Make importados (`src/scripts/importar.ts`), Wi-Fi e assistente ligados,
+   chave da Anthropic própria da Central. Cenário do Make **pausado (não apagado)** por 2–4 semanas como plano de volta
+   (para voltar: recolocar a URL do Make no webhook do app). Depois: tirar a senha do bloco Wi-Fi do Typebot, trocar o token
+   da Meta e a chave secreta do app, e decidir se pede revisão do `aviso_geral` (a Meta classificou como Marketing).
 
 ## Pendências com o Japa
 
