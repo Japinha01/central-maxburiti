@@ -98,12 +98,13 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      apartamento confirmado (`moradorConfirmado()`); sem cadastro, recebe o formulário de cadastro; cadastro a confirmar, recebe
      um aviso. O botão "Wi-Fi do Condomínio" do menu é respondido pela Central (o Typebot nem é chamado), com o botão
      "Voltar ao menu". A IA nunca vê a senha e a conversa grava só "senha enviada".
-   - **"Falar com…"** (decidido com o Japa em 05/12/2026: uns vão para a equipe, outros por link): o cartão de contato do Typebot
-     (`{"type":"contact",...}`) não vai como cartão. Setor da lista "vão para a equipe" da tela Assistente (padrão: Síndico,
-     Subsíndico, Administração, Zelador, Jurídico, Financeiro, Portaria) ou contato sem telefone vira transferência
-     ("Já chamei a equipe (Síndico)…", com aviso e push para os admins). Os outros (fornecedores de gás, portaria remota,
-     Nayane, responsável do app Support) vão como link `wa.me` com o telefone do Typebot, e o menu segue normal. Os nomes errados do
-     Typebot (bugs 1 a 3) continuam: o morador vê o setor do cartão que o Typebot mandou.
+   - **"Falar com…"** (decidido com o Japa em 05/12/2026): o cartão de contato do Typebot (`{"type":"contact",...}`) não vai como
+     cartão. Na tela Assistente, card "Contatos do menu" (só admin altera): cada contato tem nome, telefone, destino e "Alertar".
+     **Equipe** = a conversa passa para a equipe neste número ("Já chamei a equipe (Síndico)…"); **Link** = o morador recebe
+     `wa.me/<telefone>` (telefone do painel ou, se vazio, o do Typebot) e o menu segue. **Alertar** = aviso no painel e push
+     para os admins. Padrão: Síndico, Subsíndico, Administração, Zelador, Jurídico, Financeiro, Portaria → equipe com alerta;
+     Portaria remota, Nayane, Responsável pelo app Support, Caio, Roni, Walisson → link sem alerta. Contato não cadastrado vai
+     como link se o Typebot tiver telefone (com alerta); link sem telefone vai para a equipe. Casa pelo nome sem acento/espaço.
    - **Links do Typebot**: blocos de redirecionamento (PDF do regulamento, apps, grupos, portal) chegam como link no WhatsApp.
    - Formulário automático da Central (ex.: cadastro) logo depois da mensagem do morador não impede a IA de responder.
 7. **Virada**: instância `maxburiti` na VPS, webhook da Meta apontado para ela, cenário do Make

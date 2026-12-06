@@ -789,23 +789,46 @@ describe('etapa 6: assistente', () => {
     expect(nomeSetor('Caio')).toBe('Caio');
   });
 
-  it('"Falar com…": setores da lista vão para a equipe; fornecedores e portaria remota vão como link', async () => {
-    expect(await destinoCartao({ nome: 'Sindico', telefone: '556200000000' })).toBe('equipe');
-    expect(await destinoCartao({ nome: 'SubSindico', telefone: '' })).toBe('equipe');
-    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toBe('link');
-    expect(await destinoCartao({ nome: 'Caio', telefone: '556200000002' })).toBe('link');
-    expect(await destinoCartao({ nome: 'Caio', telefone: '' })).toBe('equipe');
-    // a lista é editável na tela Assistente
-    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: `acao=salvar&paraEquipe=${encodeURIComponent('Síndico\nPortaria remota')}` });
-    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toBe('equipe');
-    expect(await destinoCartao({ nome: 'Zelador', telefone: '556200000003' })).toBe('link');
-    expect((await get('/painel/bot')).body).toContain('Portaria remota');
-    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: 'acao=salvar&paraEquipe=' }); // vazio volta ao padrão
+  it('"Falar com…": contatos alteráveis no painel, equipe ou link, com opção de alertar', async () => {
+    expect(await destinoCartao({ nome: 'Sindico', telefone: '556200000000' })).toMatchObject({ destino: 'equipe', nome: 'Síndico', alertar: true });
+    expect(await destinoCartao({ nome: 'SubSindico', telefone: '' })).toMatchObject({ destino: 'equipe' });
+    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toMatchObject({ destino: 'link', telefone: '556200000001', alertar: false });
+    expect(await destinoCartao({ nome: 'Caio', telefone: '' })).toMatchObject({ destino: 'equipe' }); // link sem telefone vai para a equipe
+    expect(await destinoCartao({ nome: 'Fulano', telefone: '556200000009' })).toMatchObject({ destino: 'link', alertar: true }); // não cadastrado
+    let res = await get('/painel/bot');
+    expect(res.body).toContain('Contatos do menu');
+    expect(res.body).toContain('value="Walisson"');
+    // altera: Caio ganha telefone e alerta; Zelador vira link; Portaria remota sai da lista
+    const atual = (await import('../src/crm/assistente.js')).CONTATOS_PADRAO.filter((c) => c.nome !== 'Portaria remota');
+    const campos = atual.flatMap((c, i) => {
+      const caio = c.nome === 'Caio';
+      const zel = c.nome === 'Zelador';
+      return [`nome_${i}=${encodeURIComponent(c.nome)}`, `telefone_${i}=${caio ? encodeURIComponent('(62) 90000-0002') : zel ? '62900000003' : ''}`, `destino_${i}=${zel ? 'link' : c.destino}`, ...((c.alertar || caio) ? [`alertar_${i}=1`] : [])];
+    });
+    const post = await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: [`n=${atual.length}`, ...campos].join('&') });
+    expect(decodeURIComponent(String(post.headers.location))).toContain('Contatos do menu salvos');
+    expect(await destinoCartao({ nome: 'Caio', telefone: '' })).toMatchObject({ destino: 'link', telefone: '5562900000002', alertar: true });
+    expect(await destinoCartao({ nome: 'Zelador', telefone: '' })).toMatchObject({ destino: 'link', telefone: '5562900000003' });
+    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toMatchObject({ destino: 'link', alertar: true });
+    res = await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: 'n=1&nome_0=X&telefone_0=123&destino_0=link' });
+    expect(decodeURIComponent(String(res.headers.location))).toContain('use DDD');
 
-    tbResposta = { sessionId: 's11', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Caio","phone":"55 62 0000-0002"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    // no WhatsApp: Caio vai como link com o telefone do painel, a conversa segue no menu e a equipe é alertada
+    tbResposta = { sessionId: 's11', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Caio","phone":"556200000000"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
     await receberTb('5562933330005', botao('Falar c/ Caio'));
-    await vi.waitFor(async () => expect((await saidas('5562933330005')).at(-1)!.texto).toContain('https://wa.me/556200000002\n[opções: Voltar]'));
-    expect((await leadDe('5562933330005')).repasse_pausado).toBe(false);
+    await vi.waitFor(async () => expect((await saidas('5562933330005')).at(-1)!.texto).toContain('https://wa.me/5562900000002\n[opções: Voltar]'));
+    const l = await leadDe('5562933330005');
+    expect(l.repasse_pausado).toBe(false);
+    expect(await one('SELECT texto FROM avisos WHERE lead_id = $1 ORDER BY id DESC LIMIT 1', [l.id])).toEqual({ texto: 'Recebeu pelo menu o contato de: Caio' });
+
+    // equipe sem alerta: transfere, mas não gera aviso
+    const cs = (await import('../src/crm/assistente.js')).CONTATOS_PADRAO;
+    await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: cs.map((c, i) => `nome_${i}=${encodeURIComponent(c.nome)}&destino_${i}=${c.destino}${c.nome !== 'Jurídico' && c.alertar ? `&alertar_${i}=1` : ''}`).concat(`n=${cs.length}`).join('&') });
+    tbResposta = { messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Juridico","phone":"556200000000"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330006', botao('Falar com o Jurídico'));
+    await vi.waitFor(async () => expect((await leadDe('5562933330006')).repasse_pausado).toBe(true));
+    const l6 = await leadDe('5562933330006');
+    expect(await one('SELECT count(*)::int AS n FROM avisos WHERE lead_id = $1', [l6.id])).toEqual({ n: 0 });
   });
 
   it('Typebot: cartão de contato transfere para a equipe; redirecionamento manda o link', async () => {

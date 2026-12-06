@@ -5,7 +5,7 @@ import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
 import { ESFORCOS, MODELOS, agenteConfigurado, agenteUsuario, getAgente, saveAgente } from '../crm/agente.js';
-import { CONHECIMENTO_PADRAO, PARA_EQUIPE_PADRAO, conhecimentoAtual, getBase, saveBase } from '../crm/assistente.js';
+import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase, type ContatoMenu } from '../crm/assistente.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
 
@@ -85,10 +85,25 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
     <div class="grow"><label>Rede</label><input name="wifiRede" value="${esc(base.wifiRede)}" maxlength="60" ${dis}></div>
     <div class="grow"><label>Senha ${base.wifiSenha ? '<span class="chip ok">cadastrada</span>' : '<span class="chip">vazia</span>'}</label><input name="wifiSenha" type="password" autocomplete="new-password" maxlength="100" placeholder="${base.wifiSenha ? 'Deixe vazio para manter a atual' : 'Senha da rede'}" ${dis}></div>
   </div>
-  <h3 style="margin-top:14px">"Falar com…" do menu</h3>
-  <p class="muted" style="margin-top:-6px"><small>Os nomes desta lista passam a conversa para a equipe, aqui na Central (um por linha, como no botão ou no contato do Typebot). Os outros contatos do Typebot (fornecedores de gás, portaria remota…) vão para o morador como link do WhatsApp. Contato sem telefone também vai para a equipe.</small></p>
-  <textarea name="paraEquipe" rows="5" maxlength="1000" ${dis}>${esc(base.paraEquipe)}</textarea>
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button>${base.conhecimento !== null ? `<button class="ghost" name="acao" value="padrao" data-confirm="Trocar o texto pelo inicial? O que foi escrito aqui se perde.">Voltar ao texto inicial</button>` : ''}</div>` : '<p class="muted">Só administradores podem alterar.</p>'}
+</form>`
+      : '';
+
+    // Contatos dos "Falar com…" do menu: equipe (transferência) ou link do WhatsApp, com opção de alertar a equipe.
+    const linhaContato = (c: ContatoMenu | null, i: number) => `<tr>
+  <td><input name="nome_${i}" value="${esc(c?.nome ?? '')}" maxlength="60" placeholder="Novo contato" aria-label="Nome" ${dis}></td>
+  <td><input name="telefone_${i}" value="${esc(c?.telefone ?? '')}" maxlength="20" inputmode="tel" placeholder="${c?.destino === 'equipe' ? '—' : 'Do Typebot'}" aria-label="Telefone" ${dis}></td>
+  <td><select name="destino_${i}" aria-label="Para onde vai" ${dis}><option value="equipe" ${c?.destino !== 'link' ? 'selected' : ''}>Equipe (nesta conversa)</option><option value="link" ${c?.destino === 'link' ? 'selected' : ''}>Link do WhatsApp</option></select></td>
+  <td style="text-align:center"><input type="checkbox" name="alertar_${i}" value="1" ${c ? (c.alertar ? 'checked' : '') : 'checked'} aria-label="Alertar a equipe" ${dis}></td>
+</tr>`;
+    const contatosCard = base
+      ? `<form method="post" action="/painel/bot/contatos" class="card">
+  <h2>${icon('swap')} Contatos do menu ("Falar com…")</h2>
+  <p class="muted" style="margin-top:-6px"><small>Quando o morador toca em "Falar com…" no menu, a Central procura o contato aqui pelo nome. <b>Equipe</b>: a conversa passa para a equipe, neste mesmo número. <b>Link</b>: o morador recebe o link do WhatsApp do contato (sem telefone aqui, usa o do Typebot). <b>Alertar</b>: a equipe recebe aviso no painel e no celular. Para tirar um contato, apague o nome.</small></p>
+  <div style="overflow-x:auto"><table class="tab"><thead><tr><th>Nome</th><th>Telefone</th><th>Para onde vai</th><th>Alertar</th></tr></thead>
+  <tbody>${[...base.contatos, ...(admin ? [null, null, null] : [])].map((c, i) => linhaContato(c, i)).join('')}</tbody></table></div>
+  <input type="hidden" name="n" value="${base.contatos.length + (admin ? 3 : 0)}">
+  ${admin ? `<div class="row" style="margin-top:10px"><button class="sec">Salvar contatos</button></div>` : '<p class="muted">Só administradores podem alterar.</p>'}
 </form>`
       : '';
 
@@ -98,7 +113,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
 <p class="muted" style="margin-top:-6px">Os botões do menu (regras, telefones, reservas, chamados…) são o fluxo do condomínio no Typebot. Quem toca num botão é respondido por ele; quem escreve livre fala com o assistente, se estiver ligado, ou com a equipe.</p>
 ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TYPEBOT_PUBLIC_ID)}.</small>` : ''}</div>`;
     if (condominio) {
-      const body = `<div class="wrap stack">${flash(req.query)}${agente}${baseCard}${status}${menuTypebot}</div>`;
+      const body = `<div class="wrap stack">${flash(req.query)}${agente}${baseCard}${contatosCard}${status}${menuTypebot}</div>`;
       return render(req, reply, { title: 'Assistente', active: 'bot', body });
     }
     const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${err}
@@ -200,9 +215,26 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
       conhecimento: b.conhecimento == null ? atual.conhecimento : texto === CONHECIMENTO_PADRAO.trim() ? null : texto,
       wifiRede: String(b.wifiRede ?? atual.wifiRede).trim().slice(0, 60) || 'MAX BURITI',
       wifiSenha: senha || atual.wifiSenha,
-      paraEquipe: b.paraEquipe == null ? atual.paraEquipe : String(b.paraEquipe).replace(/\r\n/g, '\n').trim().slice(0, 1000) || PARA_EQUIPE_PADRAO,
+      contatos: atual.contatos,
     });
     return back(reply, '/painel/bot', { ok: 'Salvo. O assistente já usa as informações novas.' });
+  });
+
+  app.post<{ Body: Record<string, string> }>('/painel/bot/contatos', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    if (!condominio) return back(reply, '/painel/bot', { erro: 'Só no modo condomínio.' });
+    const b = req.body ?? {};
+    const n = Math.min(Number(b.n) || 0, 60);
+    const contatos: ContatoMenu[] = [];
+    for (let i = 0; i < n; i++) {
+      const nome = String(b[`nome_${i}`] ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      if (!nome) continue;
+      const telefone = String(b[`telefone_${i}`] ?? '').replace(/\D/g, '').slice(0, 20);
+      if (telefone && telefone.length < 10) return back(reply, '/painel/bot', { erro: `Telefone de ${nome}: use DDD e número (ex.: 62 99999-0000).` });
+      contatos.push({ nome, telefone: telefone && !telefone.startsWith('55') && telefone.length <= 11 ? `55${telefone}` : telefone, destino: b[`destino_${i}`] === 'link' ? 'link' : 'equipe', alertar: b[`alertar_${i}`] === '1' });
+    }
+    await saveBase({ ...(await getBase()), contatos });
+    return back(reply, '/painel/bot', { ok: 'Contatos do menu salvos.' });
   });
 
   app.post('/painel/bot/ativo', async (req, reply) => {

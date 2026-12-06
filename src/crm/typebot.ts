@@ -4,7 +4,7 @@ import * as wa from '../whatsapp/client.js';
 import { logActivity, moveLead, recordOutgoing, type Lead } from './leads.js';
 import { projetoDaOpcao } from './fluxo.js';
 import { condominio } from '../perfil.js';
-import { destinoCartao, lerCartaoTypebot, textoLinkContato, transferirPorMenu } from './assistente.js';
+import { destinoCartao, lerCartaoTypebot, registrarLinkContato, textoLinkContato, transferirPorMenu } from './assistente.js';
 
 /**
  * Liga o Typebot ao WhatsApp sem intermediário: cada mensagem recebida vai para a API de chat do Typebot
@@ -84,7 +84,7 @@ async function say(lead: Lead, texto: string, send: () => Promise<wa.SendResult>
  * No condomínio, o cartão de contato do Typebot ("Falar com…") não vai como cartão: setor da equipe vira transferência,
  * o resto (fornecedores, portaria remota…) vai como link do WhatsApp.
  */
-async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string[]; cartao?: string }> {
+async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean } }> {
   const textos: string[] = [];
   const flush = async () => {
     // Junta balões seguidos numa mensagem só, exceto o último, que vira o corpo do menu.
@@ -93,14 +93,17 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string
     await say(lead, t, () => wa.sendText(lead.wa_id, t));
   };
 
-  let cartao: string | undefined;
+  let cartao: { nome: string; alertar: boolean } | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
       const t = m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText);
       const c = condominio && t ? lerCartaoTypebot(t) : null;
-      if (c && (await destinoCartao(c)) === 'equipe') cartao = c.nome;
-      else if (c) textos.push(textoLinkContato(c));
-      else if (t) textos.push(t);
+      const d = c ? await destinoCartao(c) : undefined;
+      if (d?.destino === 'equipe') cartao = d;
+      else if (d) {
+        textos.push(textoLinkContato(d));
+        await registrarLinkContato(lead, d);
+      } else if (t) textos.push(t);
     } else if (m.type === 'image' && m.content?.url) {
       await flush();
       await say(lead, `[imagem] ${m.content.url}`, () => wa.sendImageUrl(lead.wa_id, m.content.url), 'image');
@@ -191,7 +194,7 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
   }
 
   const { opcoes, cartao } = await deliver(lead, resp);
-  if (cartao !== undefined) return transferirPorMenu(lead, cartao);
+  if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar);
   if (resp.input && resp.sessionId) {
     await query(
       `INSERT INTO bot_sessoes (lead_id, session_id, opcoes, atualizado_em) VALUES ($1, $2, $3, now())
