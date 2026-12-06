@@ -44,6 +44,9 @@ const schema = z.object({
   WA_FLOW_CADASTRO_ID: optional,
   // Quem não preencher o cadastro é lembrado de novo depois destes dias (no máximo 3 vezes no total).
   CADASTRO_LEMBRETE_DIAS: z.coerce.number().int().min(1).max(365).default(7),
+  // Conversa pausada em que o morador escreveu e a equipe não respondeu nestes minutos volta para o assistente de IA.
+  // Vazio = 20 no condomínio (desligado no CRM); 0 = nunca volta sozinho.
+  BOT_RETORNO_MINUTOS: z.coerce.number().int().min(0).max(1440).optional(),
   // Template de utilidade para avisar o morador fora da janela de 24h: {{1}} protocolo, {{2}} categoria, {{3}} novo status.
   CHAMADO_TEMPLATE: z.string().default('chamado_atualizado'),
   // Portal de assistência técnica da construtora (problema dentro do apartamento).

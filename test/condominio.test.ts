@@ -649,6 +649,7 @@ describe('etapa 5: aviso para uma torre', () => {
 import { agenteTempos, atender, setAgenteClient } from '../src/crm/agente.js';
 import { CONHECIMENTO_PADRAO, destinoCartao, lerCartaoTypebot, nomeSetor } from '../src/crm/assistente.js';
 import { typebotPadrao } from '../src/crm/typebot.js';
+import { devolverAoAssistente } from '../src/crm/retorno.js';
 
 describe('etapa 6: assistente', () => {
   // Claude falso: cada teste define o roteiro (uma resposta por chamada).
@@ -787,6 +788,31 @@ describe('etapa 6: assistente', () => {
     await atender(l.id);
     const depois = await leadDe('5562933330002');
     expect(depois).toMatchObject({ repasse_pausado: true, projeto_id: null });
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
+  });
+
+  it('morador sem resposta da equipe em 20 min volta para o assistente (uma vez só)', async () => {
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=ligar' });
+    const l = await leadDe('5562933330002');
+    const u = await one<{ id: number }>("SELECT id FROM usuarios WHERE papel = 'admin' LIMIT 1");
+    await query('UPDATE leads SET repasse_pausado = true, responsavel_id = $2 WHERE id = $1', [l.id, u!.id]);
+    // escreveu há 10 min: ainda é da equipe
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto, criado_em) VALUES ($1, 'entrada', 'text', 'alguém aí?', now() - interval '10 minutes')", [l.id]);
+    expect(await devolverAoAssistente()).toBe(0);
+    // 25 min sem resposta: volta para a fila e o assistente responde
+    await query("UPDATE mensagens SET criado_em = now() - interval '25 minutes' WHERE lead_id = $1 AND texto = 'alguém aí?'", [l.id]);
+    claudeCalls.length = 0;
+    roteiro = [resp([{ type: 'text', text: 'Oi! A equipe ainda não respondeu, posso ajudar?' }])];
+    expect(await devolverAoAssistente()).toBe(1);
+    await vi.waitFor(() => expect(claudeCalls).toHaveLength(1));
+    await vi.waitFor(async () => expect((await saidas('5562933330002')).at(-1)!.texto).toContain('posso ajudar'));
+    expect(await leadDe('5562933330002')).toMatchObject({ repasse_pausado: false, responsavel_id: null });
+    expect(await devolverAoAssistente()).toBe(0); // a última mensagem agora é do assistente
+    // conversa antiga (mais de 6 h) não é retomada
+    await query('UPDATE leads SET repasse_pausado = true WHERE id = $1', [l.id]);
+    await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto, criado_em) VALUES ($1, 'entrada', 'text', 'antiga', now() - interval '7 hours')", [l.id]);
+    await query("UPDATE mensagens SET criado_em = now() - interval '7 hours' WHERE lead_id = $1 AND texto = 'antiga'", [l.id]);
+    expect(await devolverAoAssistente()).toBe(0);
     await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
   });
 
