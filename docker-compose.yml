@@ -1,5 +1,5 @@
 # Sobe na VPS: docker compose up -d --build
-# O app escuta só em 127.0.0.1:3100; o nginx da VPS publica em https://crm.japax01.com.br (ver deploy/nginx-crm.conf).
+# O app escuta só em 127.0.0.1:${APP_PORT} (padrão 3100); o nginx da VPS publica o endereço (ver deploy/).
 services:
   app:
     build: .
@@ -10,7 +10,7 @@ services:
       PORT: 3100
       DATABASE_URL: postgres://crm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/crm
     ports:
-      - "127.0.0.1:3100:3100"
+      - "127.0.0.1:${APP_PORT:-3100}:3100"
     depends_on:
       db:
         condition: service_healthy
