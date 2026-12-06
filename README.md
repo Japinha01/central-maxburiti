@@ -115,3 +115,15 @@ As migrações do banco rodam sozinhas ao iniciar. Backup diário em `./backups`
 3. Mande uma mensagem para o número e veja chegar em Conversas. Confira no Make se o cenário continuou rodando.
 
 Para voltar atrás, é só recolocar a URL antiga do Make na Meta.
+
+## Instância do Max Buriti (maxburiti.japax01.com.br)
+
+```bash
+git clone https://github.com/Japinha01/central-maxburiti.git /opt/central-maxburiti && cd /opt/central-maxburiti
+bash deploy/maxburiti/instalar.sh     # cria o .env com senhas geradas, sobe na porta 127.0.0.1:3110, nginx e HTTPS
+# Importar (os arquivos ficam fora do Git; apague depois):
+docker compose exec -T app node dist/scripts/importar.js vagas Vagas_MB.xlsx < Vagas_MB.xlsx
+docker compose exec -T app node dist/scripts/importar.js telefones < telefones.txt
+```
+
+Para atualizar depois de um merge: `git pull && docker compose up -d --build`.
