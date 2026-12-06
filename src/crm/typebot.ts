@@ -4,7 +4,7 @@ import * as wa from '../whatsapp/client.js';
 import { logActivity, moveLead, recordOutgoing, type Lead } from './leads.js';
 import { projetoDaOpcao } from './fluxo.js';
 import { condominio } from '../perfil.js';
-import { lerCartaoTypebot, transferirPorMenu } from './assistente.js';
+import { destinoCartao, lerCartaoTypebot, textoLinkContato, transferirPorMenu } from './assistente.js';
 
 /**
  * Liga o Typebot ao WhatsApp sem intermediário: cada mensagem recebida vai para a API de chat do Typebot
@@ -81,7 +81,8 @@ async function say(lead: Lead, texto: string, send: () => Promise<wa.SendResult>
 
 /**
  * Envia ao WhatsApp o que o Typebot respondeu. Devolve as opções do menu, se houver.
- * No condomínio, o cartão de contato do Typebot ("Falar com…") não é enviado: a conversa passa para a equipe.
+ * No condomínio, o cartão de contato do Typebot ("Falar com…") não vai como cartão: setor da equipe vira transferência,
+ * o resto (fornecedores, portaria remota…) vai como link do WhatsApp.
  */
 async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string[]; cartao?: string }> {
   const textos: string[] = [];
@@ -97,7 +98,8 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string
     if (m.type === 'text') {
       const t = m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText);
       const c = condominio && t ? lerCartaoTypebot(t) : null;
-      if (c) cartao = c.nome;
+      if (c && (await destinoCartao(c)) === 'equipe') cartao = c.nome;
+      else if (c) textos.push(textoLinkContato(c));
       else if (t) textos.push(t);
     } else if (m.type === 'image' && m.content?.url) {
       await flush();

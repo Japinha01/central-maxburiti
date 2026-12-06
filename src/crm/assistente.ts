@@ -60,9 +60,13 @@ export interface BaseCondominio {
   conhecimento: string | null;
   wifiRede: string;
   wifiSenha: string;
+  /** "Falar com…" do menu que vira transferência para a equipe, um por linha. Os outros contatos vão como link do WhatsApp. */
+  paraEquipe: string;
 }
 
-const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '' };
+export const PARA_EQUIPE_PADRAO = ['Síndico', 'Subsíndico', 'Administração', 'Zelador', 'Jurídico', 'Financeiro', 'Portaria'].join('\n');
+
+const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '', paraEquipe: PARA_EQUIPE_PADRAO };
 
 export async function getBase(): Promise<BaseCondominio> {
   return { ...BASE_VAZIA, ...(await getSetting<Partial<BaseCondominio>>('condominio_base', {})) };
@@ -116,12 +120,12 @@ export async function enviarWifi(lead: Lead, opts: { botaoMenu?: boolean } = {})
 // ---------------------------------------------------------------- "Falar com…" do menu
 
 /** O Typebot manda o contato como texto JSON ({"type":"contact","name":"Sindico","phone":"…"}), que o Make virava vCard. */
-export function lerCartaoTypebot(texto: string): { nome: string } | null {
+export function lerCartaoTypebot(texto: string): { nome: string; telefone: string } | null {
   const t = texto.trim();
   if (!t.startsWith('{') || !t.endsWith('}')) return null;
   try {
     const j = JSON.parse(t);
-    return j?.type === 'contact' ? { nome: String(j.name ?? '').trim().slice(0, 60) } : null;
+    return j?.type === 'contact' ? { nome: String(j.name ?? '').trim().slice(0, 60), telefone: String(j.phone ?? '').replace(/\D/g, '').slice(0, 20) } : null;
   } catch {
     return null;
   }
@@ -143,6 +147,21 @@ export function nomeSetor(nome: string): string {
   ];
   return conhecidos.find(([r]) => r.test(n))?.[1] ?? (nome.trim() || 'Equipe');
 }
+
+const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Para onde vai o cartão do Typebot: os setores da lista "vão para a equipe" (e contato sem telefone) viram transferência;
+ * os outros (fornecedores, portaria remota…) vão como link do WhatsApp, e o menu segue normal.
+ */
+export async function destinoCartao(c: { nome: string; telefone: string }): Promise<'equipe' | 'link'> {
+  const lista = (await getBase()).paraEquipe.split(/\n|,/).map(chave).filter(Boolean);
+  if (lista.includes(chave(nomeSetor(c.nome))) || lista.includes(chave(c.nome))) return 'equipe';
+  return c.telefone.length >= 10 ? 'link' : 'equipe';
+}
+
+/** Texto do contato que vai como link (substitui o vCard que o Make montava). */
+export const textoLinkContato = (c: { nome: string; telefone: string }) => `📞 *${nomeSetor(c.nome)}*\nToque para conversar no WhatsApp: https://wa.me/${c.telefone}`;
 
 /**
  * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:

@@ -5,7 +5,7 @@ import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
 import { ESFORCOS, MODELOS, agenteConfigurado, agenteUsuario, getAgente, saveAgente } from '../crm/agente.js';
-import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase } from '../crm/assistente.js';
+import { CONHECIMENTO_PADRAO, PARA_EQUIPE_PADRAO, conhecimentoAtual, getBase, saveBase } from '../crm/assistente.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
 
@@ -85,6 +85,9 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
     <div class="grow"><label>Rede</label><input name="wifiRede" value="${esc(base.wifiRede)}" maxlength="60" ${dis}></div>
     <div class="grow"><label>Senha ${base.wifiSenha ? '<span class="chip ok">cadastrada</span>' : '<span class="chip">vazia</span>'}</label><input name="wifiSenha" type="password" autocomplete="new-password" maxlength="100" placeholder="${base.wifiSenha ? 'Deixe vazio para manter a atual' : 'Senha da rede'}" ${dis}></div>
   </div>
+  <h3 style="margin-top:14px">"Falar com…" do menu</h3>
+  <p class="muted" style="margin-top:-6px"><small>Os nomes desta lista passam a conversa para a equipe, aqui na Central (um por linha, como no botão ou no contato do Typebot). Os outros contatos do Typebot (fornecedores de gás, portaria remota…) vão para o morador como link do WhatsApp. Contato sem telefone também vai para a equipe.</small></p>
+  <textarea name="paraEquipe" rows="5" maxlength="1000" ${dis}>${esc(base.paraEquipe)}</textarea>
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button>${base.conhecimento !== null ? `<button class="ghost" name="acao" value="padrao" data-confirm="Trocar o texto pelo inicial? O que foi escrito aqui se perde.">Voltar ao texto inicial</button>` : ''}</div>` : '<p class="muted">Só administradores podem alterar.</p>'}
 </form>`
       : '';
@@ -197,6 +200,7 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
       conhecimento: b.conhecimento == null ? atual.conhecimento : texto === CONHECIMENTO_PADRAO.trim() ? null : texto,
       wifiRede: String(b.wifiRede ?? atual.wifiRede).trim().slice(0, 60) || 'MAX BURITI',
       wifiSenha: senha || atual.wifiSenha,
+      paraEquipe: b.paraEquipe == null ? atual.paraEquipe : String(b.paraEquipe).replace(/\r\n/g, '\n').trim().slice(0, 1000) || PARA_EQUIPE_PADRAO,
     });
     return back(reply, '/painel/bot', { ok: 'Salvo. O assistente já usa as informações novas.' });
   });
