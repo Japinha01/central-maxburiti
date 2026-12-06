@@ -9,7 +9,7 @@ import { confirmarCadastro, gerarUnidades, importarVagas, nomeVinculo, unidadePo
 import { podeVerLead } from './routes.js';
 import { esc, flash, hora, icon } from './ui.js';
 import {
-  CATEGORIAS, URGENCIAS, STATUS, anotar, criarChamado, definirResponsavel, getChamado, lerUrgencia, mudarStatus, nomeStatus, nomeUrgencia, type Chamado,
+  CATEGORIAS, URGENCIAS, STATUS, anotar, criarChamado, definirResponsavel, fotosDoChamado, getChamado, lerUrgencia, mudarStatus, nomeStatus, nomeUrgencia, type Chamado,
 } from '../crm/chamados.js';
 import { config } from '../config.js';
 
@@ -154,6 +154,17 @@ ${ok ? `<input type="hidden" name="lead" value="${ok.id}"><p style="margin-top:0
       [c.id],
     );
     const equipe = await query<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE ativo AND papel <> 'agente' ORDER BY nome");
+    const verConversa = !!c.lead_id && podeVerLead({ responsavel_id: c.lead_resp }, req.usuario!);
+    const fotos = verConversa ? await fotosDoChamado(c) : [];
+    const galeria = fotos.length
+      ? `<div class="card"><h2 style="margin-top:0">Fotos do morador</h2><div class="fotos">${fotos
+          .map((f) =>
+            f.tipo === 'video'
+              ? `<video src="/painel/midia/${f.id}" controls preload="metadata"></video>`
+              : `<a href="/painel/midia/${f.id}" target="_blank" rel="noopener" title="${esc(dataHora(f.criado_em))}"><img src="/painel/midia/${f.id}" alt="Foto enviada em ${esc(dataHora(f.criado_em))}" loading="lazy"></a>`,
+          )
+          .join('')}</div><small class="muted">Enviadas na conversa depois da abertura do chamado.</small></div>`
+      : '';
     const morador = c.lead_id
       ? podeVerLead({ responsavel_id: c.lead_resp }, req.usuario!)
         ? `<a href="/painel/conversas?lead=${c.lead_id}">${esc(c.nome_informado || c.lead_nome || formatPhone(c.wa_id ?? ''))}</a> <small class="muted">${esc(formatPhone(c.wa_id ?? ''))}</small>`
@@ -187,6 +198,7 @@ ${flash(req.query)}
 <div class="stack">
 <div class="card"><div class="kv">${kv('Morador', morador)}${kv('Apartamento', apto)}${kv('Local', esc(c.local ?? ''))}${kv('Aberto em', `${dataHora(c.criado_em)} <small class="muted">${c.origem === 'painel' ? 'pela equipe' : 'pelo WhatsApp'}</small>`)}${kv('Responsável', resp)}${c.concluido_em ? kv('Concluído em', dataHora(c.concluido_em)) : ''}</div>
 ${c.descricao ? `<p style="white-space:pre-wrap;margin:14px 0 0">${esc(c.descricao)}</p>` : ''}</div>
+${galeria}
 <div class="card"><h2 style="margin-top:0">Histórico</h2><ul class="tl">${linha}</ul></div>
 </div>
 <div class="stack">

@@ -327,6 +327,15 @@ describe('chamados', () => {
     expect(typebotChamadas).toBe(1);
   });
 
+  it('fotos mandadas na conversa depois de abrir o chamado aparecem no chamado', async () => {
+    const c = await one<{ id: number }>("SELECT c.id FROM chamados c JOIN leads l ON l.id = c.lead_id WHERE l.wa_id = '5562955554444'");
+    await receber('5562955554444', { type: 'image', image: { id: 'MIDIA-FOTO-1', mime_type: 'image/jpeg' } });
+    const m = await one<{ id: number }>("SELECT m.id FROM mensagens m WHERE m.midia_id = 'MIDIA-FOTO-1'");
+    const pag = await get(`/painel/chamados/${c!.id}`);
+    expect(pag.body).toContain('Fotos do morador');
+    expect(pag.body).toContain(`/painel/midia/${m!.id}`);
+  });
+
   it('detalhe: muda a situação avisando o morador, por texto na janela e por template fora dela', async () => {
     const c = await one<{ id: number; protocolo: string; lead_id: number }>("SELECT c.id, c.protocolo, c.lead_id FROM chamados c JOIN leads l ON l.id = c.lead_id WHERE l.wa_id = '5562955554444'");
     let pag = await get(`/painel/chamados/${c!.id}`);
