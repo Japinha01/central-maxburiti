@@ -153,6 +153,12 @@ async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ 
       await flush();
       if (await enviarDocumento(lead, url, nomeDocumento(escolha))) corpoPadrao = '👆 O arquivo está acima: toque para abrir.';
       else textos.push(`📄 Toque no link para baixar o PDF:\n${url}`);
+    } else if (/chat\.whatsapp\.com\//i.test(url)) {
+      // Convite de grupo sai sozinho, como texto: só assim o WhatsApp mostra o cartão do grupo (foto, nome e "Entrar").
+      // Dentro de uma mensagem com botões a prévia não aparece.
+      textos.push(textoLink(url, escolha));
+      await flush();
+      corpoPadrao = '👆 Toque no convite acima para entrar no grupo.';
     } else textos.push(textoLink(url, escolha));
   }
   if (cartao !== undefined) {

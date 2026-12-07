@@ -924,9 +924,12 @@ describe('etapa 6: assistente', () => {
 
     tbResposta = { sessionId: 's12', messages: [], input: { type: 'choice input', items: [{ content: 'GP Aberto | Morador' }, { content: 'GP Oficial | Avisos' }, { content: 'Voltar ao Menu' }] } };
     await receberTb('5562933330007', botao('Grupos do Condomínio'));
+    await vi.waitFor(async () => expect((await saidas('5562933330007')).at(-1)?.texto).toContain('GP Oficial | Avisos'));
     tbResposta = { sessionId: 's12', messages: [], clientSideActions: [{ type: 'redirect', redirect: { url: 'https:// https://chat.whatsapp.com/ABC' } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
     await receberTb('5562933330007', botao('GP Aberto | Morador'));
-    await vi.waitFor(async () => expect((await saidas('5562933330007')).at(-1)!.texto).toBe('👥 *GP Aberto | Morador*\nToque no link para entrar no grupo:\nhttps://chat.whatsapp.com/ABC\n[opções: Voltar]'));
+    await vi.waitFor(async () => expect((await saidas('5562933330007')).at(-1)!.texto).toBe('👆 Toque no convite acima para entrar no grupo.\n[opções: Voltar]'));
+    const conv = await saidas('5562933330007');
+    expect(conv.at(-2)).toMatchObject({ tipo: 'text', texto: '👥 *GP Aberto | Morador*\nToque no link para entrar no grupo:\nhttps://chat.whatsapp.com/ABC' });
   });
 
   it('transferência tem "Voltar ao menu", que tira da fila e reabre o menu na hora', async () => {
