@@ -1,0 +1,15 @@
+[Unit]
+Description=VPS Bot (Telegram)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=duam
+EnvironmentFile=/etc/vpsbot/vpsbot.env
+ExecStart=/usr/bin/python3 /opt/vpsbot/vpsbot.py
+Restart=always
+RestartSec=5
+StateDirectory=vpsbot
+
+[Install]
+WantedBy=multi-user.target

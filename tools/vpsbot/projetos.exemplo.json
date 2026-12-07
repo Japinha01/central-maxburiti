@@ -1,0 +1,14 @@
+{
+  "_ajuda": "Cada projeto: pasta + comandos. Comandos que faltarem usam o padrão (docker compose ps/logs/up/restart). 'confirmar' = quais pedem botão antes de rodar.",
+  "maxburiti": {
+    "pasta": "/opt/central-maxburiti",
+    "comandos": {
+      "deploy": "git pull --ff-only && bash deploy/maxburiti/instalar.sh"
+    },
+    "confirmar": ["deploy", "reset"]
+  },
+  "crm": {
+    "pasta": "/opt/japax-crm",
+    "confirmar": ["deploy", "reset"]
+  }
+}
