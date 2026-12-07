@@ -109,6 +109,72 @@ export function sendImageUrl(to: string, link: string, caption?: string) {
   return post({ to, type: 'image', image: { link, ...(caption ? { caption } : {}) } });
 }
 
+/**
+ * Cartão de contato (vCard) do WhatsApp: o morador toca e já conversa com a pessoa ou salva o número.
+ * `telefone` só com dígitos, com DDI (ex.: 5562988887777).
+ */
+export function sendContact(to: string, c: { nome: string; telefone: string; empresa?: string }) {
+  const digitos = c.telefone.replace(/\D/g, '');
+  return post({
+    to,
+    type: 'contacts',
+    contacts: [
+      {
+        name: { formatted_name: c.nome, first_name: c.nome },
+        phones: [{ phone: `+${digitos}`, type: 'WORK', wa_id: digitos }],
+        ...(c.empresa ? { org: { company: c.empresa } } : {}),
+      },
+    ],
+  });
+}
+
+/** Link do Google Drive no formato que baixa o arquivo direto (…/file/d/ID/view → uc?export=download&id=ID). */
+export function linkDownloadDrive(url: string): string {
+  const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/);
+  return m ? `https://drive.google.com/uc?export=download&id=${m[1]}` : url;
+}
+
+// Documentos já enviados à Meta: o mesmo PDF não é baixado e subido de novo a cada morador (a mídia vale 30 dias).
+const docsEnviados = new Map<string, { id: string; em: number }>();
+const DOC_VALIDADE_MS = 7 * 24 * 3600_000;
+
+/**
+ * Manda um PDF (ou outro documento) que está num link público, como arquivo no WhatsApp.
+ * A Central baixa o arquivo e sobe na Meta (o link do Drive redireciona, e a Meta nem sempre segue);
+ * se o link não devolver um arquivo (página de login, arquivo privado), dá erro e quem chamou manda o link como texto.
+ */
+export async function sendDocumentUrl(to: string, url: string, filename: string, caption?: string, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+  const link = linkDownloadDrive(url);
+  if (!whatsappEnabled()) {
+    console.log('[whatsapp:simulado] documento', filename, link);
+    return { simulated: true };
+  }
+  const obj = (id: string) => ({ id, filename, ...(caption ? { caption } : {}) });
+  const cache = docsEnviados.get(link);
+  if (cache && Date.now() - cache.em < DOC_VALIDADE_MS) {
+    try {
+      return await post({ to, type: 'document', document: obj(cache.id) });
+    } catch {
+      docsEnviados.delete(link); // mídia expirou na Meta: baixa de novo
+    }
+  }
+  const res = await fetchImpl(link, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  const mime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!res.ok || !mime || mime.startsWith('text/')) throw new Error(`O link não devolveu um arquivo (${res.status} ${mime || 'sem tipo'})`);
+  const data = Buffer.from(await res.arrayBuffer());
+  if (!data.length || data.length > 100 * 1024 * 1024) throw new Error('Arquivo vazio ou maior que 100 MB');
+  const tipo = mime === 'application/octet-stream' && /\.pdf$/i.test(filename) ? 'application/pdf' : mime;
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', tipo);
+  form.append('file', new Blob([new Uint8Array(data)], { type: tipo }), filename);
+  const up = await fetch(graph(`${config.WA_PHONE_NUMBER_ID}/media`), { method: 'POST', headers: auth(), body: form });
+  const media = (await up.json().catch(() => ({}))) as any;
+  if (!up.ok || !media?.id) throw new Error(media?.error?.message ?? 'Falha ao subir o arquivo para a Meta');
+  docsEnviados.set(link, { id: media.id, em: Date.now() });
+  return post({ to, type: 'document', document: obj(media.id) });
+}
+
 /** Template aprovado na Meta (usado fora da janela de 24h). `params` preenche {{1}}, {{2}}… do corpo. */
 export function sendTemplate(to: string, name: string, lang = 'pt_BR', params: string[] = []) {
   const components = params.length ? [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] : undefined;
