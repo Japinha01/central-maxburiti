@@ -7,7 +7,7 @@ import { addNote, displayName, etiquetar, funilEquipe, logActivity, moveLead, re
 import { notificar } from './push.js';
 import { registrarUso } from './ia-uso.js';
 import { condominio } from '../perfil.js';
-import { contextoMorador, conhecimentoAtual, enviarWifi, getBase } from './assistente.js';
+import { AGUARDE_OU_MENU, contextoMorador, conhecimentoAtual, enviarComVoltarMenu, enviarWifi, getBase } from './assistente.js';
 import { enviarFormularioChamado } from './chamados.js';
 import { enviarFormularioCadastro, enviarFormularioVaga } from './moradores.js';
 import { handleWithTypebot, resetBotSession, typebotEnabled } from './typebot.js';
@@ -615,6 +615,7 @@ export async function atender(leadId: number) {
 
       if (resp.stop_reason === 'refusal') {
         if (!transferiu) await transferirParaEquipe(lead.id, ag.id, 'O assistente não pôde responder esta conversa.');
+        transferiu = true;
         return;
       }
       const texto = (resp.content ?? [])
@@ -644,8 +645,11 @@ export async function atender(leadId: number) {
     console.error('[agente]', err);
     // Sem resposta do Claude (sem crédito, fora do ar...): o cliente não fica no vácuo, vai para a equipe.
     if (!transferiu) await transferirParaEquipe(lead.id, ag.id, `Falha do assistente: ${(err as Error).message.slice(0, 200)}`);
+    transferiu = true;
   } finally {
     digitando.delete(lead.id);
+    // Condomínio: depois da despedida, o morador pode esperar a equipe ou voltar ao menu na hora.
+    if (condominio && transferiu) await enviarComVoltarMenu(lead, AGUARDE_OU_MENU).catch((err) => console.error('[agente] voltar ao menu', err));
   }
 }
 

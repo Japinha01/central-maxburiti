@@ -4,7 +4,7 @@ import * as wa from '../whatsapp/client.js';
 import { logActivity, moveLead, recordOutgoing, type Lead } from './leads.js';
 import { projetoDaOpcao } from './fluxo.js';
 import { condominio } from '../perfil.js';
-import { destinoCartao, lerCartaoTypebot, registrarLinkContato, textoLinkContato, transferirPorMenu } from './assistente.js';
+import { destinoCartao, enviarContato, lerCartaoTypebot, registrarLinkContato, transferirPorMenu } from './assistente.js';
 
 /**
  * Liga o Typebot ao WhatsApp sem intermediário: cada mensagem recebida vai para a API de chat do Typebot
@@ -79,13 +79,46 @@ async function say(lead: Lead, texto: string, send: () => Promise<wa.SendResult>
   }
 }
 
+/** Conserta links do fluxo: espaço no começo faz o Typebot pôr "https://" de novo ("https://https://…"). */
+export function limparUrl(url: string): string {
+  const s = url.replace(/[\s\u00a0]+/g, '');
+  return s.replace(/^(?:https?:\/\/)+/i, (m) => m.slice(m.toLowerCase().lastIndexOf('http')));
+}
+
+/** O mesmo conserto dentro de um texto (balão do Typebot com link). */
+export const consertarLinksNoTexto = (t: string) => t.replace(/https?:\/\/\s*(?=https?:\/\/)/gi, '');
+
+/** Link de documento (PDF): o morador recebe o arquivo, não um link de download do Drive. */
+export const ehDocumento = (url: string) => /drive\.google\.com\/(uc\?|file\/d\/|open\?id=)|\.pdf(\?|#|$)/i.test(url);
+
+/** Nome do arquivo que o morador vê, pela opção que ele tocou ("PDF REGULAMENTO" → "Regulamento de Obras e Reformas.pdf"). */
+export function nomeDocumento(escolha: string): string {
+  const e = escolha.toLowerCase();
+  if (/regulamento|obra|reforma/.test(e)) return 'Regulamento de Obras e Reformas.pdf';
+  if (/g[aá]s|passo a passo/.test(e)) return 'Passo a passo do gás.pdf';
+  const limpo = escolha.replace(/\(?pdf\)?/gi, '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim();
+  return `${limpo ? limpo[0].toUpperCase() + limpo.slice(1).toLowerCase() : 'Documento'}.pdf`;
+}
+
+/** Texto de um link do fluxo, com uma linha dizendo o que é (grupo, loja de app, portal). */
+export function textoLink(url: string, escolha: string): string {
+  const nome = escolha.trim() && !/^voltar/i.test(escolha.trim()) ? `*${escolha.trim()}*\n` : '';
+  if (/chat\.whatsapp\.com\//i.test(url)) return `👥 ${nome}Toque no link para entrar no grupo:\n${url}`;
+  if (/apps\.apple\.com\//i.test(url)) return `📲 Baixe o app na App Store (iPhone):\n${url}`;
+  if (/play\.google\.com\//i.test(url)) return `📲 Baixe o app na Google Play (Android):\n${url}`;
+  return `🔗 ${url}`;
+}
+
 /**
  * Envia ao WhatsApp o que o Typebot respondeu. Devolve as opções do menu, se houver.
  * No condomínio, o cartão de contato do Typebot ("Falar com…") não vai como cartão: setor da equipe vira transferência,
- * o resto (fornecedores, portaria remota…) vai como link do WhatsApp.
+ * o resto (fornecedores, portaria remota…) vai como cartão de contato (vCard) do WhatsApp.
+ * Links de PDF vão como arquivo; links de grupo e de loja de app vão com uma linha dizendo o que são.
  */
-async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean } }> {
+async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean } }> {
   const textos: string[] = [];
+  // Corpo do menu quando o último envio não foi texto (cartão de contato, PDF, imagem).
+  let corpoPadrao = 'Escolha uma opção:';
   const flush = async () => {
     // Junta balões seguidos numa mensagem só, exceto o último, que vira o corpo do menu.
     if (!textos.length) return;
@@ -96,33 +129,40 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string
   let cartao: { nome: string; alertar: boolean } | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
-      const t = m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText);
+      const t = consertarLinksNoTexto(m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText));
       const c = condominio && t ? lerCartaoTypebot(t) : null;
       const d = c ? await destinoCartao(c) : undefined;
       if (d?.destino === 'equipe') cartao = d;
       else if (d) {
-        textos.push(textoLinkContato(d));
+        await flush();
+        await enviarContato(lead, d);
         await registrarLinkContato(lead, d);
+        corpoPadrao = '👆 Toque no contato acima para conversar no WhatsApp ou salvar o número.';
       } else if (t) textos.push(t);
     } else if (m.type === 'image' && m.content?.url) {
       await flush();
       await say(lead, `[imagem] ${m.content.url}`, () => wa.sendImageUrl(lead.wa_id, m.content.url), 'image');
     } else if ((m.type === 'video' || m.type === 'audio' || m.type === 'embed') && m.content?.url) {
-      textos.push(m.content.url);
+      textos.push(limparUrl(m.content.url));
     }
   }
   for (const a of resp.clientSideActions ?? []) {
-    const url = a.type === 'redirect' ? a.redirect?.url?.replace(/[\s\u00a0]+/g, '') : undefined;
-    if (url) textos.push(url);
+    const url = a.type === 'redirect' && a.redirect?.url ? limparUrl(a.redirect.url) : undefined;
+    if (!url) continue;
+    if (ehDocumento(url)) {
+      await flush();
+      if (await enviarDocumento(lead, url, nomeDocumento(escolha))) corpoPadrao = '👆 O arquivo está acima: toque para abrir.';
+      else textos.push(`📄 Toque no link para baixar o PDF:\n${url}`);
+    } else textos.push(textoLink(url, escolha));
   }
   if (cartao !== undefined) {
     await flush();
     return { opcoes: [], cartao };
   }
 
-  const opcoes = resp.input?.type === 'choice input' ? (resp.input.items ?? []).map((i) => String(i.content ?? '')).filter(Boolean) : [];
+  const opcoes = resp.input?.type === 'choice input' ? (resp.input.items ?? []).map((i) => String(i.content ?? '').trim()).filter(Boolean) : [];
   if (opcoes.length) {
-    const corpo = textos.length ? textos.pop()! : 'Escolha uma opção:';
+    const corpo = textos.length ? textos.pop()! : corpoPadrao;
     await flush();
     const resumo = `${corpo}\n[opções: ${opcoes.join(' | ')}]`;
     if (opcoes.length <= 3 && opcoes.every((o) => o.length <= 20)) {
@@ -137,6 +177,18 @@ async function deliver(lead: Lead, resp: ChatResponse): Promise<{ opcoes: string
     await flush();
   }
   return { opcoes };
+}
+
+/** PDF como arquivo. Devolve false se não deu (o link vai como texto). */
+async function enviarDocumento(lead: Lead, url: string, nome: string): Promise<boolean> {
+  try {
+    const r = await wa.sendDocumentUrl(lead.wa_id, url, nome);
+    await recordOutgoing(lead.id, { waMessageId: r.id, direcao: 'automacao', tipo: 'document', texto: `📄 ${nome}\n${url}`, status: r.simulated ? 'simulado' : 'enviando' });
+    return true;
+  } catch (err) {
+    console.error('[typebot] documento', url, (err as Error).message);
+    return false;
+  }
 }
 
 /** Casa a resposta do cliente com a opção completa (botões cortam o título; também aceita o número). */
@@ -169,10 +221,12 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
 
   const sessao = await one<{ session_id: string; opcoes: string[]; atualizado_em: Date }>('SELECT * FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   let resp: ChatResponse | undefined;
+  let escolha = texto;
 
   if (sessao && Date.now() - new Date(sessao.atualizado_em).getTime() < SESSION_TTL_MS) {
     try {
       const resposta = matchOption(texto, sessao.opcoes);
+      escolha = resposta;
       if (sessao.opcoes.includes(resposta)) await classify(lead, resposta);
       resp = await api(`sessions/${sessao.session_id}/continueChat`, { message: { type: 'text', text: resposta } }, fetchImpl);
       resp.sessionId = sessao.session_id;
@@ -193,7 +247,7 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
     );
   }
 
-  const { opcoes, cartao } = await deliver(lead, resp);
+  const { opcoes, cartao } = await deliver(lead, resp, escolha);
   if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar);
   if (resp.input && resp.sessionId) {
     await query(

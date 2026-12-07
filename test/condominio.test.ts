@@ -607,7 +607,7 @@ describe('etapa 5: avisos', () => {
 });
 
 import { config } from '../src/config.js';
-import { limparCacheTemplates } from '../src/whatsapp/client.js';
+import { limparCacheTemplates, linkDownloadDrive } from '../src/whatsapp/client.js';
 
 describe('etapa 5: aviso para uma torre', () => {
   it('filtra por torre na tela, envia só para ela e mostra para quem foi', async () => {
@@ -648,7 +648,7 @@ describe('etapa 5: aviso para uma torre', () => {
 // ---- Etapa 6: assistente ----
 import { agenteTempos, atender, setAgenteClient } from '../src/crm/agente.js';
 import { CONHECIMENTO_PADRAO, destinoCartao, lerCartaoTypebot, nomeSetor } from '../src/crm/assistente.js';
-import { typebotPadrao } from '../src/crm/typebot.js';
+import { consertarLinksNoTexto, ehDocumento, limparUrl, nomeDocumento, textoLink, typebotPadrao } from '../src/crm/typebot.js';
 import { devolverAoAssistente } from '../src/crm/retorno.js';
 
 describe('etapa 6: assistente', () => {
@@ -788,6 +788,8 @@ describe('etapa 6: assistente', () => {
     await atender(l.id);
     const depois = await leadDe('5562933330002');
     expect(depois).toMatchObject({ repasse_pausado: true, projeto_id: null });
+    expect((await saidas('5562933330002')).at(-1)!.texto).toContain('A equipe já foi avisada');
+    expect((await saidas('5562933330002')).at(-1)!.texto).toContain('[opções: Voltar ao menu]');
     await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
   });
 
@@ -871,7 +873,9 @@ describe('etapa 6: assistente', () => {
     // no WhatsApp: Caio vai como link com o telefone do painel, a conversa segue no menu e a equipe é alertada
     tbResposta = { sessionId: 's11', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Caio","phone":"556200000000"}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
     await receberTb('5562933330005', botao('Falar c/ Caio'));
-    await vi.waitFor(async () => expect((await saidas('5562933330005')).at(-1)!.texto).toContain('https://wa.me/5562900000002\n[opções: Voltar]'));
+    await vi.waitFor(async () => expect((await saidas('5562933330005')).at(-1)!.texto).toContain('Toque no contato acima para conversar no WhatsApp ou salvar o número.\n[opções: Voltar]'));
+    const cartaoCaio = (await saidas('5562933330005')).find((m) => m.tipo === 'contacts');
+    expect(cartaoCaio?.texto).toContain('https://wa.me/5562900000002');
     const l = await leadDe('5562933330005');
     expect(l.repasse_pausado).toBe(false);
     expect(await one('SELECT texto FROM avisos WHERE lead_id = $1 ORDER BY id DESC LIMIT 1', [l.id])).toEqual({ texto: 'Recebeu pelo menu o contato de: Caio' });
@@ -900,6 +904,51 @@ describe('etapa 6: assistente', () => {
 
     tbResposta = { sessionId: 's10', messages: [], clientSideActions: [{ type: 'redirect', redirect: { url: ' https://drive.google.com/uc?id=abc ' } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
     await receberTb('5562933330004', botao('PDF REGULAMENTO'));
-    await vi.waitFor(async () => expect((await saidas('5562933330004')).at(-1)!.texto).toContain('https://drive.google.com/uc?id=abc\n[opções: Voltar]'));
+    await vi.waitFor(async () => expect((await saidas('5562933330004')).at(-1)!.texto).toContain('O arquivo está acima: toque para abrir.\n[opções: Voltar]'));
+    const doc = (await saidas('5562933330004')).find((m) => m.tipo === 'document');
+    expect(doc?.texto).toBe('📄 Regulamento de Obras e Reformas.pdf\nhttps://drive.google.com/uc?id=abc');
+  });
+
+  it('links do fluxo: conserta "https://https://" e diz o que é cada link', async () => {
+    expect(limparUrl(' https:// https://chat.whatsapp.com/ABC ')).toBe('https://chat.whatsapp.com/ABC');
+    expect(limparUrl('https://https://chat.whatsapp.com/ABC')).toBe('https://chat.whatsapp.com/ABC');
+    expect(limparUrl('https://vegatrinus.cvcrm.com.br/cliente/')).toBe('https://vegatrinus.cvcrm.com.br/cliente/');
+    expect(consertarLinksNoTexto('Acesse https:// https://x.com/a')).toBe('Acesse https://x.com/a');
+    expect(ehDocumento('https://drive.google.com/uc?export=download&id=1uXe')).toBe(true);
+    expect(ehDocumento('https://drive.google.com/file/d/1uXefegJsGv9YNXal3gp1iofpTbFCD-KE/view')).toBe(true);
+    expect(ehDocumento('https://cliente.fastbuilt.com.br/0Z9')).toBe(false);
+    expect(nomeDocumento('PASSO A PASSO (PDF)')).toBe('Passo a passo do gás.pdf');
+    expect(nomeDocumento('Manual')).toBe('Manual.pdf');
+    expect(linkDownloadDrive('https://drive.google.com/file/d/1uXefegJsGv9YNXal3gp1iofpTbFCD-KE/view?usp=sharing')).toBe('https://drive.google.com/uc?export=download&id=1uXefegJsGv9YNXal3gp1iofpTbFCD-KE');
+    expect(textoLink('https://play.google.com/store/apps/details?id=x', 'Baixar app (android)')).toContain('Google Play');
+
+    tbResposta = { sessionId: 's12', messages: [], input: { type: 'choice input', items: [{ content: 'GP Aberto | Morador' }, { content: 'GP Oficial | Avisos' }, { content: 'Voltar ao Menu' }] } };
+    await receberTb('5562933330007', botao('Grupos do Condomínio'));
+    tbResposta = { sessionId: 's12', messages: [], clientSideActions: [{ type: 'redirect', redirect: { url: 'https:// https://chat.whatsapp.com/ABC' } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330007', botao('GP Aberto | Morador'));
+    await vi.waitFor(async () => expect((await saidas('5562933330007')).at(-1)!.texto).toBe('👥 *GP Aberto | Morador*\nToque no link para entrar no grupo:\nhttps://chat.whatsapp.com/ABC\n[opções: Voltar]'));
+  });
+
+  it('transferência tem "Voltar ao menu", que tira da fila e reabre o menu na hora', async () => {
+    tbCalls.length = 0;
+    await receberTb('5562933330008', botao('Falar com o Zelador'));
+    await vi.waitFor(async () => expect((await leadDe('5562933330008')).repasse_pausado).toBe(true));
+    expect(tbCalls).toHaveLength(0); // a Central responde: no Typebot o botão leva ao contato errado
+    const out = await saidas('5562933330008');
+    expect(out.at(-1)!.texto).toContain('Já chamei a equipe (Zelador)');
+    expect(out.at(-1)!.texto).toContain('Voltar ao menu*');
+    expect(out.at(-1)!.texto).toContain('[opções: Voltar ao menu]');
+    // texto escrito na fila não reativa o bot
+    await receberTb('5562933330008', texto('alguém?'));
+    expect((await leadDe('5562933330008')).repasse_pausado).toBe(true);
+    // o botão reativa e manda o menu inicial
+    const u = await one<{ id: number }>("SELECT id FROM usuarios WHERE papel = 'admin' LIMIT 1");
+    await query("UPDATE leads SET responsavel_id = $1 WHERE wa_id = '5562933330008'", [u!.id]);
+    tbResposta = menu;
+    await receberTb('5562933330008', botao('Voltar ao menu'));
+    await vi.waitFor(async () => expect((await saidas('5562933330008')).at(-1)!.texto).toContain('[opções: Abrir Chamado | Comunicação e Suporte]'));
+    expect(await leadDe('5562933330008')).toMatchObject({ repasse_pausado: false, responsavel_id: null });
+    expect(tbCalls.at(-1).url).toContain('/startChat');
+    expect(await one("SELECT texto FROM atividades WHERE tipo = 'repasse' ORDER BY id DESC LIMIT 1")).toEqual({ texto: 'Morador tocou em "Voltar ao menu": saiu da fila e o bot voltou' });
   });
 });

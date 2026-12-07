@@ -24,11 +24,11 @@ import { retomarConversaEncerrada } from './crm/retorno.js';
 import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
 import { BOTAO_VAGA, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
-import { BOTAO_WIFI, enviarWifi } from './crm/assistente.js';
+import { BOTAO_WIFI, enviarWifi, falarComSetor, PEDE_VOLTAR_MENU, setorDoBotao, voltarAoMenu } from './crm/assistente.js';
 import { typebotPadrao } from './crm/typebot.js';
 
 /** Morador pediu o menu escrevendo: o Typebot começa do início. */
-const PEDE_MENU = /^\s*(menu|menu principal|in[ií]cio|voltar ao in[ií]cio)\s*[.!]*\s*$/i;
+const PEDE_MENU = /^\s*(menu|menu principal|in[ií]cio|voltar ao in[ií]cio|voltar ao menu)\s*[.!]*\s*$/i;
 import { verifyMetaSignature } from './whatsapp/client.js';
 import { parseMessages, parseStatuses } from './whatsapp/webhook.js';
 
@@ -73,7 +73,11 @@ export async function processWebhook(
       const rec = await recordIncoming(m);
       const { inserted } = rec;
       // Conversa pausada que já tinha acabado (equipe sem falar há horas): volta para o assistente na hora.
-      const lead = inserted && condominio && m.type !== 'reaction' ? await retomarConversaEncerrada(rec.lead) : rec.lead;
+      let lead = inserted && condominio && m.type !== 'reaction' ? await retomarConversaEncerrada(rec.lead) : rec.lead;
+      // Botão "Voltar ao menu" (vai em toda transferência): sai da fila da equipe e o bot volta na hora.
+      const voltouMenu =
+        inserted && condominio && m.type === 'interactive' && !!m.text && PEDE_VOLTAR_MENU.test(m.text) && (lead.repasse_pausado || !!lead.responsavel_id) && !lead.bloqueado_em && !lead.nao_lead_em;
+      if (voltouMenu) lead = await voltarAoMenu(lead);
       if (inserted && chamado) {
         const c = await criarChamado({ ...chamado, leadId: lead.id, origem: 'whatsapp' });
         await confirmarAoMorador(lead, c);
@@ -103,6 +107,12 @@ export async function processWebhook(
       // Botão "Wi-Fi do Condomínio": a Central responde, e a senha só vai para morador confirmado (o Typebot mandava para todos).
       if (botaoWifi && !lead.responsavel_id) {
         await enviarWifi(lead, { botaoMenu: true });
+        continue;
+      }
+      // "Falar com o Zelador" / "Falar com o Jurídico": no Typebot estão ligados à tela errada; a Central responde com o setor certo.
+      const setor = condominio && m.type === 'interactive' && m.text ? setorDoBotao(m.text) : undefined;
+      if (setor && !lead.responsavel_id) {
+        await falarComSetor(lead, setor);
         continue;
       }
       // No condomínio, toque em botão do menu (ou "menu" escrito) é do Typebot; texto livre é do assistente, se ligado.

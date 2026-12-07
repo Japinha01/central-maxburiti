@@ -181,8 +181,18 @@ export async function destinoCartao(c: { nome: string; telefone: string }): Prom
   return { destino: 'equipe', nome, telefone, alertar };
 }
 
-/** Texto do contato que vai como link (substitui o vCard que o Make montava). */
+/** Texto do contato como link (registro no painel e plano B se o cartão de contato falhar). */
 export const textoLinkContato = (c: { nome: string; telefone: string }) => `📞 *${c.nome}*\nToque para conversar no WhatsApp: https://wa.me/${c.telefone}`;
+
+/** Manda o contato como cartão (vCard) do WhatsApp; se a Meta recusar, vai o link wa.me. */
+export async function enviarContato(lead: Lead, c: { nome: string; telefone: string }) {
+  const registro = `[contato] ${textoLinkContato(c)}`;
+  const r = await enviarAoMorador(lead, registro, () => wa.sendContact(lead.wa_id, { nome: c.nome, telefone: c.telefone, empresa: config.CONDOMINIO_NOME }), { direcao: 'automacao', tipo: 'contacts' });
+  if (!r.ok) {
+    const t = textoLinkContato(c);
+    await enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
+  }
+}
 
 /** Aviso no painel (e push) para os administradores. */
 async function alertarEquipe(lead: Lead, texto: string, titulo: string) {
@@ -197,18 +207,61 @@ export async function registrarLinkContato(lead: Lead, c: { nome: string; alerta
   if (c.alertar) await alertarEquipe(lead, texto, `${displayName(lead)} pediu contato`);
 }
 
+/** Botão que tira o morador da fila da equipe e volta ao menu do bot na hora. */
+export const BOTAO_VOLTAR_MENU = 'Voltar ao menu';
+export const PEDE_VOLTAR_MENU = /^\s*voltar\s+(ao|para\s+o)\s+menu\s*$/i;
+
+/** Mensagem com o botão "Voltar ao menu" (vai no fim de toda transferência para a equipe). */
+export async function enviarComVoltarMenu(lead: Lead, corpo: string) {
+  await enviarAoMorador(lead, `${corpo}\n[opções: ${BOTAO_VOLTAR_MENU}]`, () => wa.sendButtons(lead.wa_id, corpo, [BOTAO_VOLTAR_MENU]), { direcao: 'automacao', tipo: 'interactive' });
+}
+
+const SE_NAO_QUISER_ESPERAR = 'Se não quiser esperar, toque em *Voltar ao menu* e o atendimento automático volta na hora.';
+/** Vai depois da despedida do assistente quando ele passa a conversa para a equipe. */
+export const AGUARDE_OU_MENU = `⏳ A equipe já foi avisada e responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`;
+
 /**
  * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:
  * a conversa passa para a equipe, no mesmo número, e o bot e o assistente param de responder.
+ * A mensagem leva o botão "Voltar ao menu", que devolve o morador ao bot na hora.
  */
 export async function transferirPorMenu(lead: Lead, setor: string, alertar = true) {
-  const t = `Certo! Já chamei a equipe (${setor}). Alguém responde por aqui mesmo, nesta conversa.`;
-  await enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
+  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${setor}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`);
   await query('UPDATE leads SET repasse_pausado = true, atualizado_em = now() WHERE id = $1', [lead.id]);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   const texto = `Pediu pelo menu para falar com: ${setor}`;
   await logActivity(lead.id, 'transferencia', texto);
   if (alertar) await alertarEquipe(lead, texto, `Na fila: ${displayName(lead)}`);
+}
+
+/**
+ * Morador na fila da equipe tocou em "Voltar ao menu": sai da fila, o bot volta a responder e a sessão recomeça (menu inicial).
+ * Devolve o lead atualizado.
+ */
+export async function voltarAoMenu<T extends Lead>(lead: T): Promise<T> {
+  await query('UPDATE leads SET repasse_pausado = false, responsavel_id = NULL, atualizado_em = now() WHERE id = $1', [lead.id]);
+  await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
+  await logActivity(lead.id, 'repasse', 'Morador tocou em "Voltar ao menu": saiu da fila e o bot voltou');
+  return { ...lead, repasse_pausado: false, responsavel_id: null };
+}
+
+/**
+ * Botões do menu do Typebot que estão ligados à tela errada ("Falar com o Zelador" manda o contato da portaria,
+ * "Falar com o Jurídico" manda o da cobrança). A Central responde esses com o setor certo, sem chamar o Typebot.
+ */
+const BOTOES_SETOR: [RegExp, string][] = [
+  [/^\s*falar\s+com\s+(o\s+)?zelador\s*$/i, 'Zelador'],
+  [/^\s*falar\s+com\s+(o\s+)?jur[ií]dico\s*$/i, 'Jurídico'],
+];
+export const setorDoBotao = (texto: string) => BOTOES_SETOR.find(([r]) => r.test(texto))?.[1];
+
+export async function falarComSetor(lead: Lead, setor: string) {
+  const d = await destinoCartao({ nome: setor, telefone: '' });
+  if (d.destino === 'equipe') return transferirPorMenu(lead, d.nome, d.alertar);
+  await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
+  await enviarContato(lead, d);
+  await registrarLinkContato(lead, d);
+  await enviarComVoltarMenu(lead, '👆 Toque no contato acima para conversar no WhatsApp ou salvar o número.');
 }
 
 // ---------------------------------------------------------------- contexto do morador para o assistente
