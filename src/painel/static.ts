@@ -21,7 +21,7 @@ export const CSS = String.raw`
   --bubble-in:#1e1c27;--bubble-out:#2c2450;--bubble-bot:#232130;--chat-bg:#13121a;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
 }}
-*{box-sizing:border-box}html,body{height:100%}
+*{box-sizing:border-box}html,body{height:100%}html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -29,6 +29,7 @@ h1{font-size:20px;margin:0;letter-spacing:-.01em}h2{font-size:15px;margin:0 0 12
 .muted{color:var(--muted)}small{font-size:12px}
 input,select,textarea{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%;outline:none;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+@media (max-width:860px){input,select,textarea{font-size:16px}}
 textarea{min-height:72px;resize:vertical}label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin:12px 0 5px}
 input[type=color]{padding:3px;width:42px;height:38px}input[type=file]{padding:7px}
 [hidden]{display:none!important}
