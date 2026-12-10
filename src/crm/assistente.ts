@@ -73,6 +73,8 @@ export interface ContatoMenu {
   telefone: string;
   destino: 'equipe' | 'link';
   alertar: boolean;
+  /** Pessoa da equipe que atende este setor (ex.: o zelador): a conversa já vai para ela, com aviso no celular. */
+  responsavelId?: number | null;
 }
 
 const eq = (nome: string): ContatoMenu => ({ nome, telefone: '', destino: 'equipe', alertar: true });
@@ -171,14 +173,15 @@ const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
  * Contato não cadastrado vai como link se o Typebot tiver o telefone; senão, para a equipe com alerta.
  * Link sem telefone (nem no painel, nem no Typebot) também vai para a equipe.
  */
-export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: 'equipe' | 'link'; nome: string; telefone: string; alertar: boolean }> {
+export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: 'equipe' | 'link'; nome: string; telefone: string; alertar: boolean; responsavelId: number | null }> {
   const chaves = [chave(c.nome), chave(nomeSetor(c.nome))];
   const cad = (await getBase()).contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
   const nome = cad?.nome || nomeSetor(c.nome);
   const telefone = (cad?.telefone || c.telefone).replace(/\D/g, '');
   const alertar = cad ? cad.alertar : true;
-  if ((cad?.destino ?? 'link') === 'link' && telefone.length >= 10) return { destino: 'link', nome, telefone, alertar };
-  return { destino: 'equipe', nome, telefone, alertar };
+  const responsavelId = cad?.responsavelId ?? null;
+  if ((cad?.destino ?? 'link') === 'link' && telefone.length >= 10) return { destino: 'link', nome, telefone, alertar, responsavelId };
+  return { destino: 'equipe', nome, telefone, alertar, responsavelId };
 }
 
 /** Texto do contato como link (registro no painel e plano B se o cartão de contato falhar). */
@@ -195,9 +198,18 @@ export async function enviarContato(lead: Lead, c: { nome: string; telefone: str
 }
 
 /** Aviso no painel (e push) para os administradores. */
-async function alertarEquipe(lead: Lead, texto: string, titulo: string) {
-  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' RETURNING usuario_id", [lead.id, texto]);
+async function alertarEquipe(lead: Lead, texto: string, titulo: string, exceto?: number) {
+  const rec = await query<{ usuario_id: number }>(
+    "INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' AND id IS DISTINCT FROM $3 RETURNING usuario_id",
+    [lead.id, texto, exceto ?? null],
+  );
   void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: rec.map((r) => r.usuario_id), titulo, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
+}
+
+/** Aviso no painel (e push) só para a pessoa que atende o setor pedido. */
+async function avisarResponsavel(lead: Lead, usuarioId: number, titulo: string, texto: string) {
+  await query('INSERT INTO avisos (usuario_id, lead_id, texto) VALUES ($1, $2, $3)', [usuarioId, lead.id, texto]);
+  void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: [usuarioId], titulo, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
 }
 
 /** Morador recebeu o link de um contato: fica registrado na conversa e, se marcado, a equipe é alertada. */
@@ -225,13 +237,20 @@ export const AGUARDE_OU_MENU = `⏳ A equipe já foi avisada e responde aqui mes
  * a conversa passa para a equipe, no mesmo número, e o bot e o assistente param de responder.
  * A mensagem leva o botão "Voltar ao menu", que devolve o morador ao bot na hora.
  */
-export async function transferirPorMenu(lead: Lead, setor: string, alertar = true) {
-  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${setor}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`);
-  await query('UPDATE leads SET repasse_pausado = true, atualizado_em = now() WHERE id = $1', [lead.id]);
+export async function transferirPorMenu(lead: Lead, setor: string, alertar = true, responsavelId?: number | null) {
+  const resp = responsavelId ? await one<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND papel <> 'agente'", [responsavelId]) : undefined;
+  const primeiro = resp?.nome.trim().split(/\s+/)[0];
+  const quem = primeiro ? `${setor} · ${primeiro}` : setor;
+  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${quem}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`);
+  await query(
+    'UPDATE leads SET repasse_pausado = true, responsavel_id = COALESCE($2, responsavel_id), pedido_setor = $3, pedido_em = now(), atualizado_em = now() WHERE id = $1',
+    [lead.id, resp?.id ?? null, quem],
+  );
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
-  const texto = `Pediu pelo menu para falar com: ${setor}`;
+  const texto = resp ? `Pediu pelo menu para falar com: ${setor} (foi direto para ${resp.nome})` : `Pediu pelo menu para falar com: ${setor}`;
   await logActivity(lead.id, 'transferencia', texto);
-  if (alertar) await alertarEquipe(lead, texto, `Na fila: ${displayName(lead)}`);
+  if (resp) await avisarResponsavel(lead, resp.id, `🙋 ${displayName(lead)} quer falar com você (${setor})`, texto);
+  if (alertar) await alertarEquipe(lead, texto, `🙋 Pediu ${quem}: ${displayName(lead)}`, resp?.id);
 }
 
 /**
@@ -239,10 +258,10 @@ export async function transferirPorMenu(lead: Lead, setor: string, alertar = tru
  * Devolve o lead atualizado.
  */
 export async function voltarAoMenu<T extends Lead>(lead: T): Promise<T> {
-  await query('UPDATE leads SET repasse_pausado = false, responsavel_id = NULL, atualizado_em = now() WHERE id = $1', [lead.id]);
+  await query('UPDATE leads SET repasse_pausado = false, responsavel_id = NULL, pedido_setor = NULL, pedido_em = NULL, atualizado_em = now() WHERE id = $1', [lead.id]);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   await logActivity(lead.id, 'repasse', 'Morador tocou em "Voltar ao menu": saiu da fila e o bot voltou');
-  return { ...lead, repasse_pausado: false, responsavel_id: null };
+  return { ...lead, repasse_pausado: false, responsavel_id: null, pedido_setor: null, pedido_em: null };
 }
 
 /**
@@ -257,7 +276,7 @@ export const setorDoBotao = (texto: string) => BOTOES_SETOR.find(([r]) => r.test
 
 export async function falarComSetor(lead: Lead, setor: string) {
   const d = await destinoCartao({ nome: setor, telefone: '' });
-  if (d.destino === 'equipe') return transferirPorMenu(lead, d.nome, d.alertar);
+  if (d.destino === 'equipe') return transferirPorMenu(lead, d.nome, d.alertar, d.responsavelId);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   await enviarContato(lead, d);
   await registrarLinkContato(lead, d);

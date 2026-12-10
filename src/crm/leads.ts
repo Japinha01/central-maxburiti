@@ -37,6 +37,9 @@ export interface Lead {
   unidade_confirmada_em?: Date | null;
   cadastro_pedido_em?: Date | null;
   cadastro_pedidos?: number;
+  /** Morador pediu a equipe (menu "Falar com…" ou assistente): fica em destaque até alguém responder. */
+  pedido_setor?: string | null;
+  pedido_em?: Date | null;
   criado_em: Date;
 }
 
@@ -174,10 +177,16 @@ export async function addNote(leadId: number, usuarioId: number, texto: string) 
   await query("INSERT INTO mensagens (lead_id, direcao, tipo, texto, usuario_id) VALUES ($1, 'nota', 'text', $2, $3)", [leadId, texto, usuarioId]);
 }
 
+/** Alguém da equipe respondeu: o pedido de atendimento sai do destaque. */
+export async function pedidoAtendido(leadId: number) {
+  await query('UPDATE leads SET pedido_setor = NULL, pedido_em = NULL WHERE id = $1 AND pedido_em IS NOT NULL', [leadId]);
+}
+
 export async function sendTextToLead(lead: Lead, texto: string, usuarioId?: number) {
   try {
     const r = await wa.sendText(lead.wa_id, (await assinatura(usuarioId)) + texto);
     await recordOutgoing(lead.id, { usuarioId, waMessageId: r.id, direcao: 'saida', tipo: 'text', texto, status: r.simulated ? 'simulado' : 'enviando' });
+    if (usuarioId) await pedidoAtendido(lead.id);
   } catch (err) {
     await recordOutgoing(lead.id, { usuarioId, direcao: 'saida', tipo: 'text', texto, status: 'failed', erro: (err as Error).message });
     throw err;
@@ -189,6 +198,7 @@ export async function sendTemplateToLead(lead: Lead, name: string, lang?: string
   try {
     const r = await wa.sendTemplate(lead.wa_id, name, lang || 'pt_BR', params);
     await recordOutgoing(lead.id, { usuarioId, waMessageId: r.id, direcao: 'saida', tipo: 'template', texto, status: r.simulated ? 'simulado' : 'enviando' });
+    if (usuarioId) await pedidoAtendido(lead.id);
   } catch (err) {
     await recordOutgoing(lead.id, { usuarioId, direcao: 'saida', tipo: 'template', texto, status: 'failed', erro: (err as Error).message });
     throw err;
@@ -210,6 +220,7 @@ export async function sendFileToLead(lead: Lead, file: { data: Buffer; mime: str
       midiaNome: file.filename,
       status: r.simulated ? 'simulado' : 'enviando',
     });
+    if (usuarioId) await pedidoAtendido(lead.id);
   } catch (err) {
     await recordOutgoing(lead.id, { usuarioId, direcao: 'saida', tipo, texto: caption || null, midiaNome: file.filename, status: 'failed', erro: (err as Error).message });
     throw err;

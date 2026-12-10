@@ -409,7 +409,7 @@ async function falarUma(lead: Lead, agenteId: number, texto: string) {
 }
 
 export async function transferirParaEquipe(leadId: number, agenteId: number, motivo: string) {
-  await query('UPDATE leads SET repasse_pausado = true, atualizado_em = now() WHERE id = $1', [leadId]);
+  await query("UPDATE leads SET repasse_pausado = true, pedido_setor = 'a equipe (pelo assistente)', pedido_em = now(), atualizado_em = now() WHERE id = $1", [leadId]);
   // Toda conversa transferida vai para o funil da equipe; o produto de onde ela veio fica como etiqueta.
   const atual = await one<{ projeto_id: number | null; nome: string | null; tipo: string | null }>(
     'SELECT l.projeto_id, p.nome, p.tipo FROM leads l LEFT JOIN projetos p ON p.id = l.projeto_id WHERE l.id = $1',

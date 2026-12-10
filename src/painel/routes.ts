@@ -157,16 +157,24 @@ function listaHtml(leads: LeadLista[], ativo: number | null, f: Filtro) {
         : '';
       const dono = l.resp_nome ? `<span class="chip">${icon('user', 'style="width:11px;height:11px"')}${esc(l.resp_nome.split(' ')[0])}</span>` : l.repasse_pausado ? '<span class="chip bot">sem dono</span>' : '';
       const bot = l.nao_lead_em && !l.bloqueado_em ? `<span class="chip">não é lead</span>` : l.bloqueado_em ? `<span class="chip bloq">${icon('lock', 'style="width:11px;height:11px"')}bloqueado</span>` : l.arquivado_em ? `<span class="chip">${icon('folder', 'style="width:11px;height:11px"')}arquivada</span>` : !l.repasse_pausado ? '<span class="chip ok">bot</span>' : '';
-      return `<a class="item ${l.id === ativo ? 'on' : ''} ${l.nao_lidas ? 'unread' : ''}" href="/painel/conversas${filtroQs(f, { lead: l.id })}">
+      const pedido = l.pedido_setor ? `<span class="chip pedido">🙋 Pediu ${esc(l.pedido_setor)} · ${hora(l.pedido_em ?? null)}</span>` : '';
+      return `<a class="item ${l.id === ativo ? 'on' : ''} ${l.nao_lidas ? 'unread' : ''} ${l.pedido_setor ? 'pedido' : ''}" href="/painel/conversas${filtroQs(f, { lead: l.id })}">
   ${avatar(displayName(l), l.id)}
   <div class="body">
     <div class="l1"><span class="name">${esc(displayName(l))}</span><small class="muted">${hora(l.ultima_msg_em)}</small></div>
     <div class="l2"><span class="prev">${esc(l.ultima_msg_texto ?? '')}</span>${l.nao_lidas ? `<span class="badge">${l.nao_lidas}</span>` : ''}</div>
-    <div>${bot}${dono}${proj}</div>
+    <div>${pedido}${bot}${dono}${proj}</div>
   </div>
 </a>`;
     })
     .join('');
+}
+
+/** Faixa laranja no topo da conversa enquanto o pedido do morador pela equipe não for respondido. */
+function pedidoBanner(lead: Lead, dono?: string) {
+  if (!lead.pedido_setor) return '';
+  const para = dono ? ` Está com <b>${esc(dono)}</b>.` : ' Ainda <b>sem dono</b>: atribua na ficha.';
+  return `<div class="pedidobar" role="status">🙋 <span><b>Pediu para falar com ${esc(lead.pedido_setor)}</b> às ${hora(lead.pedido_em ?? null)}. O bot parou de responder e o morador espera a equipe.${para} Some quando alguém responder.</span></div>`;
 }
 
 const querJson = (req: FastifyRequest) => String(req.headers.accept ?? '').includes('application/json');
@@ -614,6 +622,7 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
 <div class="chathead"><a class="btn ghost icon back" href="/painel/conversas${filtroQs(f)}" aria-label="Voltar">${icon('back')}</a>${avatar(displayName(lead), lead.id)}
 <div class="t"><b>${esc(displayName(lead))}</b><small class="muted">${esc(formatPhone(lead.wa_id))}${dono ? ` · com ${esc(dono.nome)}` : lead.repasse_pausado ? ' · sem dono' : ' · com o bot'}</small>${janelaHtml(lead)}</div>
 <button class="sec sm" data-toggle-ficha>${icon('info')}Ficha</button></div>
+${pedidoBanner(lead, dono?.nome)}
 <div class="msgs" id="msgs" data-h="${hash(msgs)}">${msgs}</div>
 <div class="compose">${flash(q)}
 <div class="ctabs"><button type="button" class="on" data-ctab="msg">${icon('chat')}Mensagem</button><button type="button" data-ctab="nota">${icon('lock')}Nota interna</button></div>
@@ -798,7 +807,7 @@ ${me.papel === 'admin' && agenteConfigurado() ? await cardIa() : ''}
   app.post<{ Params: { id: string } }>('/painel/leads/:id/repasse', async (req, reply) => {
     const lead = await leadOr404(req, reply);
     if (!lead) return;
-    await query('UPDATE leads SET repasse_pausado = NOT repasse_pausado WHERE id = $1', [lead.id]);
+    await query('UPDATE leads SET repasse_pausado = NOT repasse_pausado, pedido_setor = CASE WHEN repasse_pausado THEN NULL ELSE pedido_setor END, pedido_em = CASE WHEN repasse_pausado THEN NULL ELSE pedido_em END WHERE id = $1', [lead.id]);
     if (lead.repasse_pausado) await resetBotSession(lead.id); // reativado: o bot recomeça o fluxo na próxima mensagem
     await logActivity(lead.id, 'repasse', lead.repasse_pausado ? 'Bot reativado' : 'Bot pausado (atendimento humano)', undefined, req.usuario!.id);
     return back(reply, conversa(lead.id));

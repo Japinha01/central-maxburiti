@@ -101,6 +101,9 @@ button.sm,.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}button.icon{
 .item .body{flex:1;min-width:0}.item .l1{display:flex;gap:8px;align-items:baseline}.item .name{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .prev{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.item .l2{display:flex;gap:8px;align-items:center}
 .item.unread .name,.item.unread .prev{color:var(--ink);font-weight:700}
+.item.pedido{background:color-mix(in srgb,#f07a1a 10%,var(--surface));box-shadow:inset 4px 0 0 #f07a1a}.item.pedido.on{background:color-mix(in srgb,#f07a1a 18%,var(--surface))}
+.chip.pedido{background:#f07a1a;border-color:transparent;color:#fff;font-weight:700}
+.pedidobar{display:flex;gap:10px;align-items:flex-start;padding:10px 16px;background:#f07a1a;color:#fff;font-size:14px;line-height:1.35}.pedidobar b{color:#fff}
 .chatcol{background:var(--chat-bg)}
 .chathead{padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:12px;min-height:62px}
 .chathead .t{flex:1;min-width:0}.chathead .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -954,4 +954,33 @@ describe('etapa 6: assistente', () => {
     expect(tbCalls.at(-1).url).toContain('/startChat');
     expect(await one("SELECT texto FROM atividades WHERE tipo = 'repasse' ORDER BY id DESC LIMIT 1")).toEqual({ texto: 'Morador tocou em "Voltar ao menu": saiu da fila e o bot voltou' });
   });
+
+  it('"Falar com…" ligado a uma pessoa: a conversa vai direto para ela e fica em destaque até alguém responder', async () => {
+    const w = await one<{ id: number }>("INSERT INTO usuarios (usuario, nome, senha_hash, papel) VALUES ('wellington', 'Wellington Souza', 'x', 'atendente') RETURNING id");
+    const cs = (await import('../src/crm/assistente.js')).CONTATOS_PADRAO;
+    const campos = cs.map((c, i) => `nome_${i}=${encodeURIComponent(c.nome)}&destino_${i}=${c.destino}${c.alertar ? `&alertar_${i}=1` : ''}${c.nome === 'Zelador' ? `&resp_${i}=${w!.id}` : ''}`);
+    await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: [`n=${cs.length}`, ...campos].join('&') });
+    expect(await destinoCartao({ nome: 'Zelador', telefone: '' })).toMatchObject({ destino: 'equipe', responsavelId: w!.id });
+    expect((await get('/painel/bot')).body).toContain(`<option value="${w!.id}" selected>Wellington Souza</option>`);
+
+    await receberTb('5562933330010', botao('Falar com o Zelador'));
+    await vi.waitFor(async () => expect((await leadDe('5562933330010')).repasse_pausado).toBe(true));
+    const l = await leadDe('5562933330010');
+    expect(l).toMatchObject({ responsavel_id: w!.id, pedido_setor: 'Zelador · Wellington' });
+    expect((await saidas('5562933330010')).at(-1)!.texto).toContain('Já chamei a equipe (Zelador · Wellington)');
+    expect(await one('SELECT texto FROM avisos WHERE lead_id = $1 AND usuario_id = $2', [l.id, w!.id])).toEqual({ texto: 'Pediu pelo menu para falar com: Zelador (foi direto para Wellington Souza)' });
+
+    // destaque na lista e faixa na conversa
+    let res = await get('/painel/conversas');
+    expect(res.body).toContain('class="chip pedido">🙋 Pediu Zelador · Wellington');
+    res = await get(`/painel/conversas?lead=${l.id}`);
+    expect(res.body).toContain('class="pedidobar"');
+    expect(res.body).toContain('Está com <b>Wellington Souza</b>');
+
+    // alguém da equipe respondeu: sai do destaque
+    await query("UPDATE leads SET ultima_entrada_em = now() WHERE id = $1", [l.id]);
+    await app.inject({ method: 'POST', url: `/painel/leads/${l.id}/enviar`, headers, payload: 'texto=Oi, aqui é o zelador' });
+    expect((await leadDe('5562933330010')).pedido_setor).toBeNull();
+    expect((await get(`/painel/conversas?lead=${l.id}`)).body).not.toContain('class="pedidobar"');
+  });
 });

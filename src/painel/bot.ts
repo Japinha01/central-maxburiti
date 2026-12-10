@@ -90,17 +90,21 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
       : '';
 
     // Contatos dos "Falar com…" do menu: equipe (transferência) ou link do WhatsApp, com opção de alertar a equipe.
+    const equipe = condominio ? await query<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE ativo AND papel <> 'agente' ORDER BY nome") : [];
+    const quemAtende = (c: ContatoMenu | null, i: number) =>
+      `<select name="resp_${i}" aria-label="Quem atende" ${dis}><option value="">Fila (quem pegar)</option>${equipe.map((u) => `<option value="${u.id}" ${c?.responsavelId === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>`;
     const linhaContato = (c: ContatoMenu | null, i: number) => `<tr>
   <td><input name="nome_${i}" value="${esc(c?.nome ?? '')}" maxlength="60" placeholder="Novo contato" aria-label="Nome" ${dis}></td>
   <td><input name="telefone_${i}" value="${esc(c?.telefone ?? '')}" maxlength="20" inputmode="tel" placeholder="${c?.destino === 'equipe' ? '—' : 'Do Typebot'}" aria-label="Telefone" ${dis}></td>
   <td><select name="destino_${i}" aria-label="Para onde vai" ${dis}><option value="equipe" ${c?.destino !== 'link' ? 'selected' : ''}>Equipe (nesta conversa)</option><option value="link" ${c?.destino === 'link' ? 'selected' : ''}>Link do WhatsApp</option></select></td>
+  <td>${quemAtende(c, i)}</td>
   <td style="text-align:center"><input type="checkbox" name="alertar_${i}" value="1" ${c ? (c.alertar ? 'checked' : '') : 'checked'} aria-label="Alertar a equipe" ${dis}></td>
 </tr>`;
     const contatosCard = base
       ? `<form method="post" action="/painel/bot/contatos" class="card">
   <h2>${icon('swap')} Contatos do menu ("Falar com…")</h2>
-  <p class="muted" style="margin-top:-6px"><small>Quando o morador toca em "Falar com…" no menu, a Central procura o contato aqui pelo nome. <b>Equipe</b>: a conversa passa para a equipe, neste mesmo número. <b>Link</b>: o morador recebe o link do WhatsApp do contato (sem telefone aqui, usa o do Typebot). <b>Alertar</b>: a equipe recebe aviso no painel e no celular. Para tirar um contato, apague o nome.</small></p>
-  <div style="overflow-x:auto"><table class="tab"><thead><tr><th>Nome</th><th>Telefone</th><th>Para onde vai</th><th>Alertar</th></tr></thead>
+  <p class="muted" style="margin-top:-6px"><small>Quando o morador toca em "Falar com…" no menu, a Central procura o contato aqui pelo nome. <b>Equipe</b>: a conversa passa para a equipe, neste mesmo número. <b>Link</b>: o morador recebe o link do WhatsApp do contato (sem telefone aqui, usa o do Typebot). <b>Quem atende</b>: com um nome escolhido, a conversa já vai para essa pessoa, que recebe aviso no celular. Em todo caso a conversa fica <b>em laranja</b> nas Conversas até alguém responder. <b>Alertar</b>: os administradores também recebem aviso no painel e no celular. Para tirar um contato, apague o nome.</small></p>
+  <div style="overflow-x:auto"><table class="tab"><thead><tr><th>Nome</th><th>Telefone</th><th>Para onde vai</th><th>Quem atende</th><th>Alertar</th></tr></thead>
   <tbody>${[...base.contatos, ...(admin ? [null, null, null] : [])].map((c, i) => linhaContato(c, i)).join('')}</tbody></table></div>
   <input type="hidden" name="n" value="${base.contatos.length + (admin ? 3 : 0)}">
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec">Salvar contatos</button></div>` : '<p class="muted">Só administradores podem alterar.</p>'}
@@ -231,7 +235,7 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
       if (!nome) continue;
       const telefone = String(b[`telefone_${i}`] ?? '').replace(/\D/g, '').slice(0, 20);
       if (telefone && telefone.length < 10) return back(reply, '/painel/bot', { erro: `Telefone de ${nome}: use DDD e número (ex.: 62 99999-0000).` });
-      contatos.push({ nome, telefone: telefone && !telefone.startsWith('55') && telefone.length <= 11 ? `55${telefone}` : telefone, destino: b[`destino_${i}`] === 'link' ? 'link' : 'equipe', alertar: b[`alertar_${i}`] === '1' });
+      contatos.push({ nome, telefone: telefone && !telefone.startsWith('55') && telefone.length <= 11 ? `55${telefone}` : telefone, destino: b[`destino_${i}`] === 'link' ? 'link' : 'equipe', alertar: b[`alertar_${i}`] === '1', responsavelId: Number(b[`resp_${i}`]) || null });
     }
     await saveBase({ ...(await getBase()), contatos });
     return back(reply, '/painel/bot', { ok: 'Contatos do menu salvos.' });
