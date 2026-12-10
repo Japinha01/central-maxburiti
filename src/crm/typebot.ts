@@ -115,7 +115,7 @@ export function textoLink(url: string, escolha: string): string {
  * o resto (fornecedores, portaria remota…) vai como cartão de contato (vCard) do WhatsApp.
  * Links de PDF vão como arquivo; links de grupo e de loja de app vão com uma linha dizendo o que são.
  */
-async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean } }> {
+async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean; responsavelId?: number | null } }> {
   const textos: string[] = [];
   // Corpo do menu quando o último envio não foi texto (cartão de contato, PDF, imagem).
   let corpoPadrao = 'Escolha uma opção:';
@@ -126,7 +126,7 @@ async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ 
     await say(lead, t, () => wa.sendText(lead.wa_id, t));
   };
 
-  let cartao: { nome: string; alertar: boolean } | undefined;
+  let cartao: { nome: string; alertar: boolean; responsavelId?: number | null } | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
       const t = consertarLinksNoTexto(m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText));
@@ -254,7 +254,7 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
   }
 
   const { opcoes, cartao } = await deliver(lead, resp, escolha);
-  if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar);
+  if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar, cartao.responsavelId);
   if (resp.input && resp.sessionId) {
     await query(
       `INSERT INTO bot_sessoes (lead_id, session_id, opcoes, atualizado_em) VALUES ($1, $2, $3, now())
