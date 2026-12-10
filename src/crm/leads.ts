@@ -135,6 +135,12 @@ export async function recordOutgoing(
   msg: { usuarioId?: number; waMessageId?: string; direcao: 'saida' | 'automacao'; tipo: string; texto?: string | null; midiaId?: string; midiaMime?: string; midiaNome?: string; status?: string; erro?: string },
 ) {
   await tx(async (db) => {
+    // Trava o contato ANTES de gravar a mensagem, na mesma ordem de recordIncoming e applyStatus (contato, depois mensagem).
+    // Na ordem inversa, o status "sent" da Meta chegando junto com este registro dava "deadlock detected".
+    await db.query('UPDATE leads SET ultima_msg_em = now(), ultima_msg_texto = $2, atualizado_em = now() WHERE id = $1', [
+      leadId,
+      (msg.direcao === 'saida' ? 'Você: ' : 'Bot: ') + preview(msg.tipo, msg.texto),
+    ]);
     await db.query(
       `INSERT INTO mensagens (lead_id, wa_message_id, direcao, tipo, texto, midia_id, midia_mime, midia_nome, status, erro, usuario_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -143,10 +149,6 @@ export async function recordOutgoing(
          midia_mime = COALESCE(EXCLUDED.midia_mime, mensagens.midia_mime), midia_nome = COALESCE(EXCLUDED.midia_nome, mensagens.midia_nome)`,
       [leadId, msg.waMessageId ?? null, msg.direcao, msg.tipo, msg.texto ?? null, msg.midiaId ?? null, msg.midiaMime ?? null, msg.midiaNome ?? null, msg.status ?? null, msg.erro ?? null, msg.usuarioId ?? null],
     );
-    await db.query('UPDATE leads SET ultima_msg_em = now(), ultima_msg_texto = $2, atualizado_em = now() WHERE id = $1', [
-      leadId,
-      (msg.direcao === 'saida' ? 'Você: ' : 'Bot: ') + preview(msg.tipo, msg.texto),
-    ]);
     // Quem da equipe responde uma conversa sem dono vira o dono, e o bot/agente para de responder.
     // O agente de IA não vira dono: a conversa dele fica visível para toda a equipe.
     const humano = msg.usuarioId ? (await db.query("SELECT 1 FROM usuarios WHERE id = $1 AND papel <> 'agente'", [msg.usuarioId])).rowCount : 0;

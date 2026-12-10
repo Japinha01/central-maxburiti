@@ -19,17 +19,27 @@ export async function one<T extends pg.QueryResultRow = any>(text: string, param
   return rows[0];
 }
 
-export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await fn(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
+/** Erros em que o Postgres desfez a transação por conflito com outra: repetir é seguro. */
+const CONFLITO = new Set(['40P01' /* deadlock_detected */, '40001' /* serialization_failure */]);
+
+/**
+ * Roda fn numa transação. Em deadlock (ou falha de serialização) repete até 3 vezes:
+ * o Postgres já desfez tudo, e as funções passadas aqui só mexem no banco.
+ */
+export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>, tentativas = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (i >= tentativas || !CONFLITO.has((err as any)?.code)) throw err;
+    } finally {
+      client.release();
+    }
+    await new Promise((r) => setTimeout(r, 20 * i + Math.random() * 30));
   }
 }
