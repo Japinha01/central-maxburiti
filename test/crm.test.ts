@@ -283,6 +283,13 @@ describe('Typebot direto no CRM', () => {
     expect(matchOption('qualquer coisa', op)).toBe('qualquer coisa');
   });
 
+  it('traduz o aviso de mensagem inválida do Typebot', async () => {
+    const { traduzirAvisoTypebot, AVISO_OPCAO_INVALIDA } = await import('../src/crm/typebot.js');
+    expect(traduzirAvisoTypebot('Invalid message. Please, try again.')).toBe(AVISO_OPCAO_INVALIDA);
+    expect(traduzirAvisoTypebot('invalid message please try again')).toBe(AVISO_OPCAO_INVALIDA);
+    expect(traduzirAvisoTypebot('Olá! Escolha uma opção.')).toBe('Olá! Escolha uma opção.');
+  });
+
   it('conversa completa: inicia, mostra menu, continua com a opção e pausa no fim', async () => {
     typebotScript = (url, body) => {
       if (url.endsWith('/startChat')) return { sessionId: 's1', messages: [rt('Olá! Aqui é a JapaX.'), rt('Como posso te chamar?')], input: { type: 'text input' } };
