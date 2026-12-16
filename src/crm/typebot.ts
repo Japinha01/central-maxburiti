@@ -88,6 +88,10 @@ export function limparUrl(url: string): string {
 /** O mesmo conserto dentro de um texto (balão do Typebot com link). */
 export const consertarLinksNoTexto = (t: string) => t.replace(/https?:\/\/\s*(?=https?:\/\/)/gi, '');
 
+/** Aviso padrão (em inglês) do Typebot quando a pessoa escreve em vez de tocar num botão. */
+export const AVISO_OPCAO_INVALIDA = 'Não entendi 😅 Por favor, toque em uma das opções do menu abaixo.';
+export const traduzirAvisoTypebot = (t: string) => (/^\s*invalid message\.?\s*please,?\s*try again\.?\s*$/i.test(t) ? AVISO_OPCAO_INVALIDA : t);
+
 /** Link de documento (PDF): o morador recebe o arquivo, não um link de download do Drive. */
 export const ehDocumento = (url: string) => /drive\.google\.com\/(uc\?|file\/d\/|open\?id=)|\.pdf(\?|#|$)/i.test(url);
 
@@ -129,7 +133,7 @@ async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ 
   let cartao: { nome: string; alertar: boolean; responsavelId?: number | null } | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
-      const t = consertarLinksNoTexto(m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText));
+      const t = traduzirAvisoTypebot(consertarLinksNoTexto(m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText)));
       const c = condominio && t ? lerCartaoTypebot(t) : null;
       const d = c ? await destinoCartao(c) : undefined;
       if (d?.destino === 'equipe') cartao = d;
