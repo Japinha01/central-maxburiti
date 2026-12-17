@@ -204,6 +204,7 @@ ${
     : u.id === me.id
     ? ''
     : `<form method="post" action="/painel/usuarios/${u.id}" class="row">
+  <input name="nome" value="${esc(u.nome)}" maxlength="80" required aria-label="Nome" title="O morador vê só o primeiro nome antes da resposta" style="width:auto;min-width:9em">
   <select name="papel" style="width:auto"><option value="atendente" ${u.papel === 'atendente' ? 'selected' : ''}>Atendente</option><option value="admin" ${u.papel === 'admin' ? 'selected' : ''}>Admin</option></select>
   <button class="sec sm" name="acao" value="papel">Salvar</button>
   <button class="sec sm" name="acao" value="senha" data-confirm="Gerar uma senha nova para ${esc(u.nome)}?">Nova senha</button>
@@ -503,8 +504,10 @@ ${
     if (await one("SELECT 1 FROM usuarios WHERE id = $1 AND papel = 'agente'", [id])) return back(reply, aba('usuarios'), { erro: 'O agente de IA é configurado na página do Bot.' });
     const acao = req.body?.acao;
     if (acao === 'papel') {
-      await query('UPDATE usuarios SET papel = $2 WHERE id = $1', [id, req.body?.papel === 'admin' ? 'admin' : 'atendente']);
-      return back(reply, aba('usuarios'), { ok: 'Perfil atualizado.' });
+      // nome e perfil: o morador vê o primeiro nome antes de cada resposta ("*Wellington*: …")
+      const nome = String(req.body?.nome ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      await query('UPDATE usuarios SET papel = $2, nome = COALESCE(NULLIF($3, \'\'), nome) WHERE id = $1', [id, req.body?.papel === 'admin' ? 'admin' : 'atendente', nome]);
+      return back(reply, aba('usuarios'), { ok: 'Dados salvos.' });
     }
     if (acao === 'senha') {
       const nova = Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 6)).join('-');

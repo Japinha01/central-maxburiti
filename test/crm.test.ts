@@ -350,6 +350,15 @@ describe('v2: equipe, notas, logos, bot e app', () => {
     const cookieAna = await login('ana', 'senha-da-ana');
     expect(cookieAna).toMatch(/^crm_sessao=/);
 
+    // admin corrige o nome de outra pessoa da equipe (o cliente vê o primeiro nome); nome vazio não apaga
+    await app.inject({ method: 'POST', url: `/painel/usuarios/${ana.id}`, headers: form, payload: 'acao=papel&papel=atendente&nome=teste+ana' });
+    expect(await one('SELECT nome, papel FROM usuarios WHERE id = $1', [ana.id])).toEqual({ nome: 'teste ana', papel: 'atendente' });
+    await app.inject({ method: 'POST', url: `/painel/usuarios/${ana.id}`, headers: form, payload: 'acao=papel&papel=atendente&nome=+' });
+    expect((await one('SELECT nome FROM usuarios WHERE id = $1', [ana.id])).nome).toBe('teste ana');
+    res = await app.inject({ method: 'POST', url: `/painel/usuarios/${ana.id}`, headers: form, payload: 'acao=papel&papel=atendente&nome=Ana++Souza' });
+    expect(decodeURIComponent(String(res.headers.location))).toContain('Dados salvos');
+    expect((await one('SELECT nome FROM usuarios WHERE id = $1', [ana.id])).nome).toBe('Ana Souza');
+
     // atendente não acessa configurações de admin
     res = await app.inject({ method: 'POST', url: '/painel/projetos/novo', headers: { ...form, cookie: cookieAna }, payload: 'nome=X' });
     expect(res.statusCode).toBe(403);
