@@ -119,7 +119,7 @@ export function textoLink(url: string, escolha: string): string {
  * o resto (fornecedores, portaria remota…) vai como cartão de contato (vCard) do WhatsApp.
  * Links de PDF vão como arquivo; links de grupo e de loja de app vão com uma linha dizendo o que são.
  */
-async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean; responsavelId?: number | null } }> {
+async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ opcoes: string[]; cartao?: { nome: string; alertar: boolean; responsavelId?: number | null; telefoneWhatsApp?: string } }> {
   const textos: string[] = [];
   // Corpo do menu quando o último envio não foi texto (cartão de contato, PDF, imagem).
   let corpoPadrao = 'Escolha uma opção:';
@@ -130,13 +130,13 @@ async function deliver(lead: Lead, resp: ChatResponse, escolha = ''): Promise<{ 
     await say(lead, t, () => wa.sendText(lead.wa_id, t));
   };
 
-  let cartao: { nome: string; alertar: boolean; responsavelId?: number | null } | undefined;
+  let cartao: { nome: string; alertar: boolean; responsavelId?: number | null; telefoneWhatsApp?: string } | undefined;
   for (const m of resp.messages ?? []) {
     if (m.type === 'text') {
       const t = traduzirAvisoTypebot(consertarLinksNoTexto(m.content?.type === 'markdown' ? String(m.content.markdown ?? '') : richTextToWhatsApp(m.content?.richText)));
       const c = condominio && t ? lerCartaoTypebot(t) : null;
       const d = c ? await destinoCartao(c) : undefined;
-      if (d?.destino === 'equipe') cartao = d;
+      if (d && d.destino !== 'link') cartao = { ...d, telefoneWhatsApp: d.destino === 'ambos' ? d.telefone : undefined };
       else if (d) {
         await flush();
         await enviarContato(lead, d);
@@ -258,7 +258,7 @@ async function run(leadIn: Lead, texto: string, fetchImpl: typeof fetch) {
   }
 
   const { opcoes, cartao } = await deliver(lead, resp, escolha);
-  if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar, cartao.responsavelId);
+  if (cartao !== undefined) return transferirPorMenu(lead, cartao.nome, cartao.alertar, cartao.responsavelId, cartao.telefoneWhatsApp);
   if (resp.input && resp.sessionId) {
     await query(
       `INSERT INTO bot_sessoes (lead_id, session_id, opcoes, atualizado_em) VALUES ($1, $2, $3, now())
