@@ -909,6 +909,25 @@ describe('etapa 6: assistente', () => {
     expect(doc?.texto).toBe('📄 Regulamento de Obras e Reformas.pdf\nhttps://drive.google.com/uc?id=abc');
   });
 
+  it('Síndico em "Equipe + WhatsApp": passa para a equipe e o morador também recebe o contato do WhatsApp', async () => {
+    const cs = (await import('../src/crm/assistente.js')).CONTATOS_PADRAO;
+    const campos = cs.map((c, i) => `nome_${i}=${encodeURIComponent(c.nome)}&destino_${i}=${c.nome === 'Síndico' || c.nome === 'Subsíndico' ? 'ambos' : c.destino}${c.nome === 'Síndico' ? `&telefone_${i}=62900000004` : ''}${c.alertar ? `&alertar_${i}=1` : ''}`);
+    await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: [`n=${cs.length}`, ...campos].join('&') });
+    expect(await destinoCartao({ nome: 'Sindico', telefone: '' })).toMatchObject({ destino: 'ambos', telefone: '5562900000004' });
+    expect(await destinoCartao({ nome: 'SubSindico', telefone: '' })).toMatchObject({ destino: 'equipe' }); // sem telefone: só equipe
+    expect((await get('/painel/bot')).body).toContain('<option value="ambos" selected>Equipe + WhatsApp</option>');
+
+    tbResposta = { messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"Sindico","phone":""}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330011', botao('Falar c/ Sindico'));
+    await vi.waitFor(async () => expect((await leadDe('5562933330011')).repasse_pausado).toBe(true));
+    const out = await saidas('5562933330011');
+    expect(out.find((m) => m.tipo === 'contacts')?.texto).toContain('https://wa.me/5562900000004');
+    expect(out.at(-1)!.texto).toContain('Já chamei a equipe (Síndico)');
+    expect(out.at(-1)!.texto).toContain('toque no contato acima para chamar o síndico direto no WhatsApp');
+    expect(out.at(-1)!.texto).toContain('[opções: Voltar ao menu]');
+    expect(await one("SELECT texto FROM atividades WHERE tipo = 'transferencia' ORDER BY id DESC LIMIT 1")).toEqual({ texto: 'Pediu pelo menu para falar com: Síndico e recebeu o contato do WhatsApp' });
+  });
+
   it('links do fluxo: conserta "https://https://" e diz o que é cada link', async () => {
     expect(limparUrl(' https:// https://chat.whatsapp.com/ABC ')).toBe('https://chat.whatsapp.com/ABC');
     expect(limparUrl('https://https://chat.whatsapp.com/ABC')).toBe('https://chat.whatsapp.com/ABC');

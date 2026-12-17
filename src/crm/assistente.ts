@@ -66,12 +66,15 @@ export interface BaseCondominio {
 
 /**
  * Um "Falar com…" do menu. equipe = a conversa passa para a equipe na Central; link = o morador recebe o link do WhatsApp
- * (com o telefone daqui ou, se vazio, o que está no Typebot). alertar = a equipe recebe aviso no painel e push.
+ * (com o telefone daqui ou, se vazio, o que está no Typebot); ambos = passa para a equipe e o morador também recebe o
+ * contato do WhatsApp, para chamar direto se preferir. alertar = a equipe recebe aviso no painel e push.
  */
+export type DestinoContato = 'equipe' | 'link' | 'ambos';
+
 export interface ContatoMenu {
   nome: string;
   telefone: string;
-  destino: 'equipe' | 'link';
+  destino: DestinoContato;
   alertar: boolean;
   /** Pessoa da equipe que atende este setor (ex.: o zelador): a conversa já vai para ela, com aviso no celular. */
   responsavelId?: number | null;
@@ -171,16 +174,17 @@ const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /**
  * Para onde vai o cartão do Typebot, conforme o contato cadastrado no painel (pelo nome, sem acento e sem espaço).
  * Contato não cadastrado vai como link se o Typebot tiver o telefone; senão, para a equipe com alerta.
- * Link sem telefone (nem no painel, nem no Typebot) também vai para a equipe.
+ * Link sem telefone (nem no painel, nem no Typebot) também vai para a equipe; "ambos" sem telefone vira só equipe.
  */
-export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: 'equipe' | 'link'; nome: string; telefone: string; alertar: boolean; responsavelId: number | null }> {
+export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: DestinoContato; nome: string; telefone: string; alertar: boolean; responsavelId: number | null }> {
   const chaves = [chave(c.nome), chave(nomeSetor(c.nome))];
   const cad = (await getBase()).contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
   const nome = cad?.nome || nomeSetor(c.nome);
   const telefone = (cad?.telefone || c.telefone).replace(/\D/g, '');
   const alertar = cad ? cad.alertar : true;
   const responsavelId = cad?.responsavelId ?? null;
-  if ((cad?.destino ?? 'link') === 'link' && telefone.length >= 10) return { destino: 'link', nome, telefone, alertar, responsavelId };
+  const destino = cad?.destino ?? 'link';
+  if (destino !== 'equipe' && telefone.length >= 10) return { destino, nome, telefone, alertar, responsavelId };
   return { destino: 'equipe', nome, telefone, alertar, responsavelId };
 }
 
@@ -236,18 +240,21 @@ export const AGUARDE_OU_MENU = `⏳ A equipe já foi avisada e responde aqui mes
  * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:
  * a conversa passa para a equipe, no mesmo número, e o bot e o assistente param de responder.
  * A mensagem leva o botão "Voltar ao menu", que devolve o morador ao bot na hora.
+ * Com telefoneWhatsApp (contato "Equipe + WhatsApp"), o morador também recebe o contato para chamar direto no WhatsApp.
  */
-export async function transferirPorMenu(lead: Lead, setor: string, alertar = true, responsavelId?: number | null) {
+export async function transferirPorMenu(lead: Lead, setor: string, alertar = true, responsavelId?: number | null, telefoneWhatsApp?: string) {
   const resp = responsavelId ? await one<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND papel <> 'agente'", [responsavelId]) : undefined;
   const primeiro = resp?.nome.trim().split(/\s+/)[0];
   const quem = primeiro ? `${setor} · ${primeiro}` : setor;
-  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${quem}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`);
+  if (telefoneWhatsApp) await enviarContato(lead, { nome: setor, telefone: telefoneWhatsApp });
+  const ouWhatsApp = telefoneWhatsApp ? `\n\n📞 Se preferir, toque no contato acima para chamar ${setor === 'Síndico' ? 'o síndico' : setor} direto no WhatsApp.` : '';
+  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${quem}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa.${ouWhatsApp} ${SE_NAO_QUISER_ESPERAR}`);
   await query(
     'UPDATE leads SET repasse_pausado = true, responsavel_id = COALESCE($2, responsavel_id), pedido_setor = $3, pedido_em = now(), atualizado_em = now() WHERE id = $1',
     [lead.id, resp?.id ?? null, quem],
   );
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
-  const texto = resp ? `Pediu pelo menu para falar com: ${setor} (foi direto para ${resp.nome})` : `Pediu pelo menu para falar com: ${setor}`;
+  const texto = (resp ? `Pediu pelo menu para falar com: ${setor} (foi direto para ${resp.nome})` : `Pediu pelo menu para falar com: ${setor}`) + (telefoneWhatsApp ? ' e recebeu o contato do WhatsApp' : '');
   await logActivity(lead.id, 'transferencia', texto);
   if (resp) await avisarResponsavel(lead, resp.id, `🙋 ${displayName(lead)} quer falar com você (${setor})`, texto);
   if (alertar) await alertarEquipe(lead, texto, `🙋 Pediu ${quem}: ${displayName(lead)}`, resp?.id);
@@ -276,7 +283,7 @@ export const setorDoBotao = (texto: string) => BOTOES_SETOR.find(([r]) => r.test
 
 export async function falarComSetor(lead: Lead, setor: string) {
   const d = await destinoCartao({ nome: setor, telefone: '' });
-  if (d.destino === 'equipe') return transferirPorMenu(lead, d.nome, d.alertar, d.responsavelId);
+  if (d.destino !== 'link') return transferirPorMenu(lead, d.nome, d.alertar, d.responsavelId, d.destino === 'ambos' ? d.telefone : undefined);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   await enviarContato(lead, d);
   await registrarLinkContato(lead, d);
