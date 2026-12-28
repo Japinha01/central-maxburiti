@@ -22,7 +22,7 @@ import { condominioRoutes } from './painel/condominio.js';
 import { condominio } from './perfil.js';
 import { retomarConversaEncerrada } from './crm/retorno.js';
 import { BOTAO_CHAMADO, confirmarAoMorador, criarChamado, enviarFormularioChamado, lerChamado, resumoChamado } from './crm/chamados.js';
-import { BOTAO_VAGA, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
+import { BOTAO_CORRIGIR_CADASTRO, BOTAO_OUTRA_VAGA, BOTAO_VAGA, consultarVaga, enviarCadastroPedido, enviarFormularioVaga, lerCadastro, lerVaga, registrarCadastro, responderVaga, resumoCadastro, resumoVaga, talvezPedirCadastro, tipoFormulario } from './crm/moradores.js';
 import { PALAVRAS_SAIR, registrarSaida } from './crm/transmissoes.js';
 import { BOTAO_WIFI, enviarWifi, falarComSetor, PEDE_VOLTAR_MENU, setorDoBotao, voltarAoMenu } from './crm/assistente.js';
 import { typebotPadrao } from './crm/typebot.js';
@@ -95,12 +95,18 @@ export async function processWebhook(
       // Formulários (chamado, vaga, cadastro) são respondidos pela Central, não pelo bot nem pela IA.
       if (condominio && m.formulario) continue;
       // Botão "Abrir Chamado" do menu: o formulário vai antes da resposta do bot ("toque em Abrir formulário acima").
-      // Botão "Vaga de Garagem": o mesmo, com o formulário de consulta de vaga.
+      // Botão "Vaga de Garagem": quem tem apartamento no perfil recebe a vaga direto; os outros, o formulário (como no chamado).
+      // Botões da resposta de vaga: o Typebot não os conhece, a Central manda o formulário.
+      if (condominio && m.type === 'interactive' && m.text) {
+        if (BOTAO_OUTRA_VAGA.test(m.text) && (await enviarFormularioVaga(lead))) continue;
+        if (BOTAO_CORRIGIR_CADASTRO.test(m.text) && (await enviarCadastroPedido(lead))) continue;
+      }
       const botaoChamado = condominio && !!m.text && BOTAO_CHAMADO.test(m.text);
       const botaoVaga = condominio && !!m.text && BOTAO_VAGA.test(m.text);
       const botaoWifi = condominio && !!m.text && BOTAO_WIFI.test(m.text);
       if (botaoChamado) await enviarFormularioChamado(lead);
-      if (botaoVaga) await enviarFormularioVaga(lead);
+      // Resposta direta: sem o Typebot, que mandaria tocar no formulário acima.
+      if (botaoVaga && (await consultarVaga(lead)) === 'direto') continue;
       // Quem ainda não tem apartamento recebe o cadastro antes do menu (não bloqueia; lembra sem insistir).
       // Conversa com dono fica só com a equipe; quem tocou num botão de formulário não recebe dois formulários de uma vez.
       if (condominio && !lead.responsavel_id && !botaoChamado && !botaoVaga && !botaoWifi && !(m.text && PALAVRAS_SAIR.test(m.text))) await talvezPedirCadastro(lead);

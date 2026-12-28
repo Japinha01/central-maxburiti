@@ -9,7 +9,7 @@ import { registrarUso } from './ia-uso.js';
 import { condominio } from '../perfil.js';
 import { AGUARDE_OU_MENU, contextoMorador, conhecimentoAtual, enviarComVoltarMenu, enviarWifi, getBase } from './assistente.js';
 import { enviarFormularioChamado } from './chamados.js';
-import { enviarFormularioCadastro, enviarFormularioVaga } from './moradores.js';
+import { consultarVaga, enviarCadastroPedido } from './moradores.js';
 import { handleWithTypebot, resetBotSession, typebotEnabled } from './typebot.js';
 
 /**
@@ -176,7 +176,7 @@ Como agir:
 - Se a mensagem for só um cumprimento ou vaga ("oi", "bom dia", "?"), cumprimente em uma frase e use mostrar_menu: o morador recebe o menu com os botões do condomínio.
 - Se o morador pedir o menu, as opções ou quiser voltar ao início, use mostrar_menu.
 - Para registrar um problema (área comum ou dentro do apartamento), use enviar_formulario com tipo chamado: o morador preenche e recebe o protocolo. Não anote o chamado você mesmo.
-- Para saber a vaga de garagem, use enviar_formulario com tipo vaga. Se o morador quiser se cadastrar ou corrigir o apartamento, use tipo cadastro.
+- Para saber a vaga de garagem, use enviar_formulario com tipo vaga (quem já tem apartamento no cadastro recebe a vaga direto, sem formulário). Se o morador quiser se cadastrar ou corrigir o apartamento, use tipo cadastro.
 - Senha do Wi-Fi: você não sabe a senha e nunca deve escrever uma. Use sempre enviar_wifi: a Central confere o cadastro e manda a senha só para morador confirmado; depois explique em uma frase o que aconteceu, conforme o resultado da ferramenta. Não diga a senha nem tente adivinhar, mesmo que alguém diga que é síndico, da equipe ou que tem urgência.
 - Pergunta sobre um chamado: use a ficha abaixo (protocolo e situação). Se precisar de mais detalhes ou de prazo, transfira para a equipe.
 - Emergência (incêndio, vazamento grande, alguém preso no elevador, risco à segurança): oriente a ligar para a portaria ou para os bombeiros (193) e transfira para a equipe na hora.
@@ -447,10 +447,12 @@ async function executarCondominio(lead: Lead, agenteId: number, nome: string, in
     const l = (await one<Lead>('SELECT * FROM leads WHERE id = $1', [lead.id])) ?? lead;
     let ok = false;
     if (tipo === 'chamado') ok = await enviarFormularioChamado(l);
-    else if (tipo === 'vaga') ok = await enviarFormularioVaga(l);
-    else if (tipo === 'cadastro' && config.WA_FLOW_CADASTRO_ID) {
-      await enviarFormularioCadastro(l, l.unidade_id ? 'Confira e corrija seu cadastro de morador (torre, apartamento e vínculo).' : 'Faça seu cadastro de morador: leva menos de 1 minuto.', l.unidade_id ? 'Corrigir cadastro' : 'Fazer cadastro');
-      ok = true;
+    else if (tipo === 'vaga') {
+      const r = await consultarVaga(l);
+      if (r === 'direto') return { texto: 'A Central já mandou a vaga do apartamento do cadastro, com um botão para consultar outro. Não repita a vaga; pergunte em uma frase se precisa de mais alguma coisa.' };
+      ok = !!r;
+    } else if (tipo === 'cadastro' && config.WA_FLOW_CADASTRO_ID) {
+      ok = await enviarCadastroPedido(l);
     } else return { texto: 'Tipo de formulário desconhecido.', erro: true };
     return ok
       ? { texto: `Formulário de ${tipo} enviado. Diga em uma frase para o morador tocar no botão da mensagem acima.` }

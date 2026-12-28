@@ -50,16 +50,49 @@ export function textoVaga(a: Apto | null, u: UnidadeVaga | undefined) {
   return `🚗 *Vaga de garagem*\n${nomeApto(u)}\n\n*Vaga:* ${u.vaga}${u.vaga_pavimento ? `\n*Pavimento:* ${u.vaga_pavimento}` : ''}${u.vaga_tipo ? `\n*Tipo:* ${u.vaga_tipo}` : ''}`;
 }
 
-/** Responde a consulta de vaga com o que está em Moradores (substitui o Apps Script da planilha). */
+const enviarComBotoes = (lead: Lead, corpo: string, botoes: string[]) =>
+  enviarAoMorador(lead, `${corpo}\n[opções: ${botoes.join(' | ')}]`, () => wa.sendButtons(lead.wa_id, corpo, botoes), { direcao: 'automacao', tipo: 'interactive' });
+
+/** Botões da resposta de vaga; o toque volta como texto e é tratado pela Central (server.ts), não pelo Typebot. */
+export const BOTAO_OUTRA_VAGA = /^\s*consultar\s+outro\s*$/i;
+export const BOTAO_CORRIGIR_CADASTRO = /^\s*corrigir\s+cadastro\s*$/i;
+const botaoCorrigir = () => (config.WA_FLOW_CADASTRO_ID ? ['Corrigir cadastro'] : []);
+
+/**
+ * Responde a consulta de vaga com o que está em Moradores (substitui o Apps Script da planilha).
+ * Quem ainda não tem apartamento no perfil fica ligado ao que consultou, "a confirmar" pela equipe (a consulta não
+ * prova quem é, e o cadastro confirmado libera a senha do Wi-Fi). Quem já tem apartamento não é alterado.
+ */
 export async function responderVaga(lead: Lead, f: Formulario) {
   const a = lerVaga(f);
-  const t = textoVaga(a, a ? await buscarUnidade(a) : undefined);
-  return enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
+  const u = a ? await buscarUnidade(a) : undefined;
+  const t = textoVaga(a, u);
+  const atual = u && (await one<{ unidade_id: number | null }>('SELECT unidade_id FROM leads WHERE id = $1', [lead.id]));
+  if (!u || !atual || atual.unidade_id) return enviarAoMorador(lead, t, () => wa.sendText(lead.wa_id, t), { direcao: 'automacao' });
+  await vincularMorador(lead.id, u.id, 'morador', undefined, false);
+  const corpo = `${t}\n\nGuardei este apartamento no seu cadastro. Na próxima vez, a vaga aparece direto.`;
+  return enviarComBotoes(lead, corpo, [...botaoCorrigir(), 'Voltar ao menu']);
 }
 
-/** Botão "Vaga de Garagem" do menu: manda o formulário (se o ID do Flow estiver configurado). */
+/**
+ * Pedido de vaga (botão do menu ou assistente): quem tem apartamento no perfil recebe a vaga na hora;
+ * os outros recebem o formulário.
+ */
+export async function consultarVaga(lead: Lead): Promise<'direto' | 'formulario' | false> {
+  if (!config.WA_FLOW_VAGA_ID) return false;
+  const u = await one<UnidadeVaga>(
+    'SELECT u.id, u.torre, u.numero, u.vaga, u.vaga_pavimento, u.vaga_tipo FROM leads l JOIN unidades u ON u.id = l.unidade_id WHERE l.id = $1',
+    [lead.id],
+  );
+  if (!u) return (await enviarFormularioVaga(lead)) && 'formulario';
+  await enviarComBotoes(lead, textoVaga(u, u), ['Consultar outro', ...botaoCorrigir(), 'Voltar ao menu']);
+  return 'direto';
+}
+
+/** Botão "Vaga de Garagem" do menu. */
 export const BOTAO_VAGA = /^\s*vaga\s+(de|da)\s+garagem\s*$/i;
 
+/** Manda o formulário de vaga (se o ID do Flow estiver configurado). */
 export async function enviarFormularioVaga(lead: Lead) {
   if (!config.WA_FLOW_VAGA_ID) return false;
   const corpo = 'Informe a torre e o apartamento para ver a sua vaga de garagem.';
@@ -108,6 +141,15 @@ export async function enviarFormularioCadastro(lead: Lead, corpo: string, botao 
     () => wa.sendFlow(lead.wa_id, { flowId: config.WA_FLOW_CADASTRO_ID!, token: `cadastro-${lead.wa_id}`, corpo, botao, tela: 'CADASTRO' }),
     { direcao: 'automacao', tipo: 'interactive' },
   );
+}
+
+/** Cadastro pedido pelo morador (botão "Corrigir cadastro" ou assistente). */
+export async function enviarCadastroPedido(lead: Lead) {
+  if (!config.WA_FLOW_CADASTRO_ID) return false;
+  const l = await one<{ unidade_id: number | null }>('SELECT unidade_id FROM leads WHERE id = $1', [lead.id]);
+  if (l?.unidade_id) await enviarFormularioCadastro(lead, 'Confira e corrija seu cadastro de morador (torre, apartamento e vínculo).', 'Corrigir cadastro');
+  else await enviarFormularioCadastro(lead, 'Faça seu cadastro de morador: leva menos de 1 minuto.');
+  return true;
 }
 
 /**

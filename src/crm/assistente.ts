@@ -41,7 +41,7 @@ CONCESSIONÁRIAS
 
 PORTARIA E ACESSO
 - Portaria remota pelo app Advisor Portaria (Android e iOS). O passo a passo com imagens está no menu: Acesso e Garagem → Portaria Remota.
-- Vaga de garagem: o morador consulta a vaga do apartamento pelo formulário de vaga (ferramenta enviar_formulario, tipo vaga).
+- Vaga de garagem: quem tem apartamento no cadastro recebe a vaga direto; os outros informam torre e apartamento no formulário (ferramenta enviar_formulario, tipo vaga).
 - Garagem em três pavimentos: SS1 (subsolo), Térreo e PG1. Há 3 vagas de visitantes no térreo (1 PCD).
 
 CHAMADOS E ASSISTÊNCIA TÉCNICA

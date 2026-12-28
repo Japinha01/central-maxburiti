@@ -440,7 +440,8 @@ describe('vaga pelo WhatsApp', () => {
     expect(typebotChamadas).toBe(0);
   });
 
-  it('botão "Vaga de Garagem" manda o formulário antes da resposta do bot', async () => {
+  it('sem apartamento no perfil, botão "Vaga de Garagem" manda o formulário antes da resposta do bot', async () => {
+    await query("UPDATE leads SET unidade_id = NULL WHERE wa_id = '5562944443333'");
     typebotChamadas = 0;
     await receber('5562944443333', { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'b1', title: 'Vaga de Garagem' } } });
     await contaTypebot(1);
@@ -449,6 +450,41 @@ describe('vaga pelo WhatsApp', () => {
     expect(out[0]).toMatchObject({ tipo: 'interactive', direcao: 'automacao' });
     expect(out[0].texto).toContain('[formulário: Consultar vaga]');
     expect(out.some((o) => o.texto.includes('Fazer cadastro'))).toBe(false);
+  });
+
+  it('consulta grava o apartamento (a confirmar) de quem não tem e o botão passa a responder direto', async () => {
+    const WA = '5562944442222';
+    const tocar = (title: string) => receber(WA, { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'b1', title } } });
+    const perfil = () =>
+      one<{ apto: string | null; vinculo: string | null; unidade_confirmada_em: Date | null }>(
+        "SELECT u.torre || ' ' || u.numero AS apto, l.vinculo, l.unidade_confirmada_em FROM leads l LEFT JOIN unidades u ON u.id = l.unidade_id WHERE l.wa_id = $1",
+        [WA],
+      );
+    typebotChamadas = 0;
+    await receber(WA, formulario({ flow_token: `vaga-${WA}`, torre: 'B', apto: '1305' }));
+    expect(await perfil()).toMatchObject({ apto: null });
+
+    await receber(WA, formulario({ flow_token: `vaga-${WA}`, torre: 'A', apto: '302' }));
+    expect(await perfil()).toEqual({ apto: 'A 302', vinculo: 'morador', unidade_confirmada_em: null });
+    expect((await saidas(WA)).at(-1)!.texto).toContain('Guardei este apartamento no seu cadastro');
+
+    await tocar('Vaga de Garagem');
+    let out = await saidas(WA);
+    expect(out).toHaveLength(3);
+    expect(out[2].texto).toContain('*Vaga:* 42');
+    expect(out[2].texto).toContain('[opções: Consultar outro | Corrigir cadastro | Voltar ao menu]');
+
+    // Consultar outro apartamento responde, mas não troca o do perfil.
+    await tocar('Consultar outro');
+    await receber(WA, formulario({ flow_token: `vaga-${WA}`, torre: 'B', apto: '101' }));
+    await tocar('Corrigir cadastro');
+    out = await saidas(WA);
+    expect(out[3].texto).toContain('[formulário: Consultar vaga]');
+    expect(out[4].texto).toContain('Torre B · Apto 101');
+    expect(out[4].texto).not.toContain('Guardei');
+    expect(out[5].texto).toContain('[formulário: Corrigir cadastro]');
+    expect(await perfil()).toMatchObject({ apto: 'A 302' });
+    expect(typebotChamadas).toBe(0);
   });
 });
 
