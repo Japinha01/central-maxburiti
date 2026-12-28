@@ -63,6 +63,9 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
      ("Consultar vaga", o texto do Typebot já fala desse botão) antes da resposta do Typebot. A resposta (`flow_token` `vaga-…`,
      campos `torre` e `apto`) é respondida pela Central com vaga, pavimento e tipo de `unidades` (substitui o Apps Script).
      Apartamento inexistente ou sem vaga cadastrada recebe uma resposta clara. Como hoje, qualquer número pode consultar.
+     Quem ainda não tem apartamento no perfil fica ligado ao que consultou, **a confirmar** (nunca troca um apartamento já gravado).
+     Quem já tem recebe a vaga direto, sem formulário e sem o Typebot, com os botões "Consultar outro", "Corrigir cadastro" e
+     "Voltar ao menu".
    - **Cadastro na primeira conversa** (decidido com o Japa em 05/12/2026): com `WA_FLOW_CADASTRO_ID`, quem ainda não tem apartamento
      recebe o Flow de cadastro (modelo em `docs/maxburiti/flows/cadastro.json`: nome, torre, andar, final, vínculo; tela `CADASTRO`)
      antes do menu, sem bloquear o atendimento. Quem pular é lembrado depois de `CADASTRO_LEMBRETE_DIAS` (7) dias, no máximo 3 vezes
