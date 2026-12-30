@@ -125,3 +125,13 @@ vira **transferência** para o usuário da equipe, na mesma conversa.
 - Typebot: token de API e ID do bot.
 - Corrigir no Typebot atual: "Falar com o Zelador" aponta para a Portaria; "Falar com o Jurídico" aponta para
   a Nayane; "Falar c/ Sub Síndico" sem saída e sem telefone.
+
+## Só o Síndico atende (30/12/2026)
+
+Pedido do Japa: por enquanto não há ninguém nos outros setores, e as conversas ficavam paradas na fila.
+
+- Em Assistente → Contatos do menu, "Só o Síndico atende" vem **ligado**. Subsíndico, Zelador, Portaria etc. continuam cadastrados,
+  mas quem os procura recebe um aviso com os botões "Falar com o Síndico" e "Voltar ao menu"; a conversa não é pausada.
+- Contatos que são link do WhatsApp continuam iguais. O assistente de IA também transfere só para o síndico.
+- Conversa parada há mais de 2 h volta para o bot quando o morador escreve, mesmo com a IA desligada (aí responde o menu).
+- Para reativar as equipes: desmarcar a opção e salvar os contatos.

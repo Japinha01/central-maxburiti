@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { query } from '../db.js';
 import { condominio } from '../perfil.js';
 import { agenteAtivo, handleWithAgente } from './agente.js';
+import { botAtivo } from './fluxo.js';
 import { logActivity, type Lead } from './leads.js';
 
 /** Minutos sem resposta da equipe até o assistente voltar (0 = desligado). Padrão: 20 no condomínio, desligado no CRM. */
@@ -39,16 +40,20 @@ export const HORAS_ENCERRADA = 2;
 /**
  * Morador escreveu numa conversa pausada em que a equipe (ou a transferência) não fala há mais de HORAS_ENCERRADA:
  * o atendimento já tinha acabado e alguém esqueceu de reativar. Volta para a fila na hora, sem esperar os minutos.
+ * Vale também com a IA desligada: aí quem responde é o menu (Typebot), e a conversa não fica parada para sempre.
  * Devolve o lead atualizado (ou o mesmo, se nada mudou).
  */
 export async function retomarConversaEncerrada<T extends Lead>(lead: T): Promise<T> {
   if (!(lead.repasse_pausado || lead.responsavel_id) || lead.bloqueado_em || lead.nao_lead_em) return lead;
-  if (minutosRetorno() <= 0 || !(await agenteAtivo())) return lead;
+  if (minutosRetorno() <= 0) return lead;
+  const ia = await agenteAtivo();
+  if (!ia && !(await botAtivo())) return lead;
   const r = await query<{ ultima: Date | null }>("SELECT max(criado_em) AS ultima FROM mensagens WHERE lead_id = $1 AND direcao <> 'entrada'", [lead.id]);
   const ultima = r[0]?.ultima;
+  if (!ultima && !ia) return lead; // ninguém falou ainda: conversa que a equipe acabou de assumir
   if (ultima && new Date(ultima).getTime() > Date.now() - HORAS_ENCERRADA * 3600_000) return lead;
   await query('UPDATE leads SET repasse_pausado = false, responsavel_id = NULL, atualizado_em = now() WHERE id = $1', [lead.id]);
-  await logActivity(lead.id, 'repasse', `Assistente voltou: a equipe não falava na conversa havia mais de ${HORAS_ENCERRADA} h`);
+  await logActivity(lead.id, 'repasse', `${ia ? 'Assistente' : 'Bot'} voltou: a equipe não falava na conversa havia mais de ${HORAS_ENCERRADA} h`);
   return { ...lead, repasse_pausado: false, responsavel_id: null };
 }
 

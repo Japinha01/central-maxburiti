@@ -824,7 +824,7 @@ describe('etapa 6: assistente', () => {
     await atender(l.id);
     const depois = await leadDe('5562933330002');
     expect(depois).toMatchObject({ repasse_pausado: true, projeto_id: null });
-    expect((await saidas('5562933330002')).at(-1)!.texto).toContain('A equipe já foi avisada');
+    expect((await saidas('5562933330002')).at(-1)!.texto).toContain('O síndico já foi avisado');
     expect((await saidas('5562933330002')).at(-1)!.texto).toContain('[opções: Voltar ao menu]');
     await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
   });
@@ -880,6 +880,61 @@ describe('etapa 6: assistente', () => {
     expect(nomeSetor('SubSindico')).toBe('Subsíndico');
     expect(nomeSetor('PortariaRemota')).toBe('Portaria remota');
     expect(nomeSetor('Caio')).toBe('Caio');
+  });
+
+  it('só o Síndico atende: outro setor avisa e não trava a conversa; Síndico e assistente vão para ele', async () => {
+    const { getBase, saveBase } = await import('../src/crm/assistente.js');
+    const base = await getBase();
+    expect(base.soSindico).toBe(true); // padrão
+    // Zelador pelo botão; Subsíndico pelo cartão do Typebot: aviso com opções, sem pausar nem criar pedido
+    await receberTb('5562933330020', botao('Falar com o Zelador'));
+    expect((await saidas('5562933330020')).at(-1)!.texto).toContain('*Zelador* não está atendendo por aqui');
+    tbResposta = { sessionId: 's20', messages: [{ type: 'text', content: { richText: [{ type: 'p', children: [{ text: '{"type":"contact","name":"SubSindico","phone":""}' }] }] } }], input: { type: 'choice input', items: [{ content: 'Voltar' }] } };
+    await receberTb('5562933330020', botao('Falar c/ Sub Sindico'));
+    await vi.waitFor(async () => expect((await saidas('5562933330020')).at(-1)!.texto).toContain('*Subsíndico* não está atendendo por aqui'));
+    expect((await saidas('5562933330020')).at(-1)!.texto).toContain('[opções: Falar com o Síndico | Voltar ao menu]');
+    expect(await leadDe('5562933330020')).toMatchObject({ repasse_pausado: false, responsavel_id: null, pedido_setor: null });
+    tbResposta = menu;
+    await receberTb('5562933330020', botao('Voltar ao menu'));
+    await vi.waitFor(async () => expect((await saidas('5562933330020')).at(-1)!.texto).toContain('[opções: Abrir Chamado | Comunicação e Suporte]'));
+    // links continuam; não cadastrado e sem telefone também não trava
+    expect(await destinoCartao({ nome: 'PortariaRemota', telefone: '556200000001' })).toMatchObject({ destino: 'link' });
+    expect(await destinoCartao({ nome: 'Faxineiro', telefone: '' })).toMatchObject({ destino: 'indisponivel' });
+
+    // Síndico: vai para a pessoa escolhida na linha dele
+    expect((await get('/painel/bot')).body).toContain('Na linha Síndico, escolha o nome dele');
+    const w = await one<{ id: number }>("INSERT INTO usuarios (usuario, nome, senha_hash, papel) VALUES ('sindico', 'Wellington Síndico', 'x', 'atendente') RETURNING id");
+    await saveBase({ ...base, contatos: base.contatos.map((c) => (c.nome === 'Síndico' ? { ...c, responsavelId: w!.id } : c)) });
+    expect((await get('/painel/bot')).body).not.toContain('Na linha Síndico, escolha o nome dele');
+    await receberTb('5562933330020', botao('Falar com o Síndico'));
+    expect(await leadDe('5562933330020')).toMatchObject({ repasse_pausado: true, responsavel_id: w!.id });
+
+    // assistente: a transferência também vai para o síndico
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=ligar' });
+    claudeCalls.length = 0;
+    roteiro = [resp([{ type: 'tool_use', id: 't1', name: 'transferir_para_equipe', input: { motivo: 'barulho' } }], 'tool_use'), resp([{ type: 'text', text: 'Vou chamar o síndico.' }])];
+    await receberTb('5562933330021', texto('barulho no vizinho'));
+    await vi.waitFor(async () => expect((await saidas('5562933330021')).at(-1)!.texto).toContain('O síndico já foi avisado'));
+    expect(claudeCalls[0].system[0].text).toContain('só o síndico atende por aqui');
+    const l = await leadDe('5562933330021');
+    expect(l).toMatchObject({ repasse_pausado: true, responsavel_id: w!.id, pedido_setor: 'Síndico (pelo assistente)' });
+    expect(await one('SELECT count(*)::int AS n FROM avisos WHERE lead_id = $1 AND usuario_id = $2', [l.id, w!.id])).toEqual({ n: 1 });
+    await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=desligar' });
+
+    // IA desligada: conversa parada há mais de 2 h volta para o menu quando o morador escreve
+    await query("UPDATE mensagens SET criado_em = now() - interval '3 hours' WHERE lead_id = $1 AND direcao <> 'entrada'", [l.id]);
+    tbResposta = menu;
+    await receberTb('5562933330021', texto('alguém?'));
+    await vi.waitFor(async () => expect((await saidas('5562933330021')).at(-1)!.texto).toContain('[opções: Abrir Chamado | Comunicação e Suporte]'));
+    expect(await leadDe('5562933330021')).toMatchObject({ repasse_pausado: false, responsavel_id: null });
+
+    // salvar a base não mexe no modo; desmarcar no painel reativa as equipes (os próximos testes usam assim)
+    await app.inject({ method: 'POST', url: '/painel/bot/base', headers, payload: 'acao=salvar' });
+    expect((await getBase()).soSindico).toBe(true);
+    const campos = base.contatos.map((c, i) => `nome_${i}=${encodeURIComponent(c.nome)}&destino_${i}=${c.destino}${c.alertar ? `&alertar_${i}=1` : ''}`);
+    await app.inject({ method: 'POST', url: '/painel/bot/contatos', headers, payload: [`n=${base.contatos.length}`, 'modo=1', ...campos].join('&') });
+    expect((await getBase()).soSindico).toBe(false);
+    expect(await destinoCartao({ nome: 'Zelador', telefone: '' })).toMatchObject({ destino: 'equipe' });
   });
 
   it('"Falar com…": contatos alteráveis no painel, equipe ou link, com opção de alertar', async () => {
