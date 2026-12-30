@@ -5,7 +5,7 @@ import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
 import { ESFORCOS, MODELOS, agenteConfigurado, agenteUsuario, getAgente, saveAgente } from '../crm/agente.js';
-import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase, type ContatoMenu } from '../crm/assistente.js';
+import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase, sindicoResponsavel, type ContatoMenu } from '../crm/assistente.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
 
@@ -100,10 +100,14 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
   <td>${quemAtende(c, i)}</td>
   <td style="text-align:center"><input type="checkbox" name="alertar_${i}" value="1" ${c ? (c.alertar ? 'checked' : '') : 'checked'} aria-label="Alertar a equipe" ${dis}></td>
 </tr>`;
+    const semSindico = !!base?.soSindico && !(await sindicoResponsavel());
     const contatosCard = base
       ? `<form method="post" action="/painel/bot/contatos" class="card">
   <h2>${icon('swap')} Contatos do menu ("Falar com…")</h2>
   <p class="muted" style="margin-top:-6px"><small>Quando o morador toca em "Falar com…" no menu, a Central procura o contato aqui pelo nome. <b>Equipe</b>: a conversa passa para a equipe, neste mesmo número. <b>Equipe + WhatsApp</b>: passa para a equipe e o morador também recebe o contato para chamar direto no WhatsApp (precisa de telefone). <b>Link</b>: o morador recebe o link do WhatsApp do contato (sem telefone aqui, usa o do Typebot). <b>Quem atende</b>: com um nome escolhido, a conversa já vai para essa pessoa, que recebe aviso no celular. Em todo caso a conversa fica <b>em laranja</b> nas Conversas até alguém responder. <b>Alertar</b>: os administradores também recebem aviso no painel e no celular. Para tirar um contato, apague o nome.</small></p>
+  <input type="hidden" name="modo" value="1">
+  <label class="check"><input type="checkbox" name="so_sindico" value="1" ${base.soSindico ? 'checked' : ''} ${dis}> <b>Só o Síndico atende</b> <small class="muted">Os outros contatos marcados como Equipe ficam desativados: o morador é avisado e pode falar com o síndico ou voltar ao menu. Links do WhatsApp continuam. Desmarque para reativar as equipes.</small></label>
+  ${semSindico ? `<div class="flash erro" style="margin:10px 0">${icon('info')}<span>Na linha Síndico, escolha o nome dele em "Quem atende" para a conversa ir direto para ele, com aviso no celular.</span></div>` : ''}
   <div style="overflow-x:auto"><table class="tab"><thead><tr><th>Nome</th><th>Telefone</th><th>Para onde vai</th><th>Quem atende</th><th>Alertar</th></tr></thead>
   <tbody>${[...base.contatos, ...(admin ? [null, null, null] : [])].map((c, i) => linhaContato(c, i)).join('')}</tbody></table></div>
   <input type="hidden" name="n" value="${base.contatos.length + (admin ? 3 : 0)}">
@@ -216,10 +220,10 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
     const texto = String(b.conhecimento ?? '').replace(/\r\n/g, '\n').trim().slice(0, 20000);
     const senha = String(b.wifiSenha ?? '').trim().slice(0, 100);
     await saveBase({
+      ...atual,
       conhecimento: b.conhecimento == null ? atual.conhecimento : texto === CONHECIMENTO_PADRAO.trim() ? null : texto,
       wifiRede: String(b.wifiRede ?? atual.wifiRede).trim().slice(0, 60) || 'MAX BURITI',
       wifiSenha: senha || atual.wifiSenha,
-      contatos: atual.contatos,
     });
     return back(reply, '/painel/bot', { ok: 'Salvo. O assistente já usa as informações novas.' });
   });
@@ -237,7 +241,9 @@ ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TY
       if (telefone && telefone.length < 10) return back(reply, '/painel/bot', { erro: `Telefone de ${nome}: use DDD e número (ex.: 62 99999-0000).` });
       contatos.push({ nome, telefone: telefone && !telefone.startsWith('55') && telefone.length <= 11 ? `55${telefone}` : telefone, destino: b[`destino_${i}`] === 'link' ? 'link' : b[`destino_${i}`] === 'ambos' ? 'ambos' : 'equipe', alertar: b[`alertar_${i}`] === '1', responsavelId: Number(b[`resp_${i}`]) || null });
     }
-    await saveBase({ ...(await getBase()), contatos });
+    const atual = await getBase();
+    // "modo" só vem do formulário do painel: sem ele, fica como está.
+    await saveBase({ ...atual, contatos, soSindico: b.modo ? b.so_sindico === '1' : atual.soSindico });
     return back(reply, '/painel/bot', { ok: 'Contatos do menu salvos.' });
   });
 

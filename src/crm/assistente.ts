@@ -62,6 +62,11 @@ export interface BaseCondominio {
   wifiSenha: string;
   /** Contatos dos "Falar com…" do menu, alteráveis na tela Assistente. */
   contatos: ContatoMenu[];
+  /**
+   * Só o Síndico atende pela Central. Os outros setores ficam cadastrados, mas desativados: quem os procura é avisado
+   * e a conversa continua com o bot, em vez de parar numa fila sem ninguém. Desligar no painel reativa as equipes.
+   */
+  soSindico: boolean;
 }
 
 /**
@@ -70,6 +75,14 @@ export interface BaseCondominio {
  * contato do WhatsApp, para chamar direto se preferir. alertar = a equipe recebe aviso no painel e push.
  */
 export type DestinoContato = 'equipe' | 'link' | 'ambos';
+/** Contato resolvido: "indisponivel" = setor desativado (só o Síndico atende). */
+export interface ContatoResolvido {
+  destino: DestinoContato | 'indisponivel';
+  nome: string;
+  telefone: string;
+  alertar: boolean;
+  responsavelId: number | null;
+}
 
 export interface ContatoMenu {
   nome: string;
@@ -87,7 +100,7 @@ export const CONTATOS_PADRAO: ContatoMenu[] = [
   ...['Portaria remota', 'Nayane', 'Responsável pelo app Support', 'Caio', 'Roni', 'Walisson'].map(lk),
 ];
 
-const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '', contatos: CONTATOS_PADRAO };
+const BASE_VAZIA: BaseCondominio = { conhecimento: null, wifiRede: 'MAX BURITI', wifiSenha: '', contatos: CONTATOS_PADRAO, soSindico: true };
 
 export async function getBase(): Promise<BaseCondominio> {
   return { ...BASE_VAZIA, ...(await getSetting<Partial<BaseCondominio>>('condominio_base', {})) };
@@ -169,22 +182,35 @@ export function nomeSetor(nome: string): string {
   return conhecidos.find(([r]) => r.test(n))?.[1] ?? (nome.trim() || 'Equipe');
 }
 
+const ehSindico = (nome: string) => nomeSetor(nome) === 'Síndico';
+
+/** Quem atende como Síndico (linha "Síndico" dos Contatos do menu), se só ele atende e tem login ativo. */
+export async function sindicoResponsavel(): Promise<{ id: number; nome: string } | undefined> {
+  const base = await getBase();
+  const id = base.soSindico ? base.contatos.find((c) => ehSindico(c.nome))?.responsavelId : null;
+  return id ? one<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND papel <> 'agente'", [id]) : undefined;
+}
+
 const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /**
  * Para onde vai o cartão do Typebot, conforme o contato cadastrado no painel (pelo nome, sem acento e sem espaço).
  * Contato não cadastrado vai como link se o Typebot tiver o telefone; senão, para a equipe com alerta.
  * Link sem telefone (nem no painel, nem no Typebot) também vai para a equipe; "ambos" sem telefone vira só equipe.
+ * Com "só o Síndico atende", o que iria para outra equipe fica indisponível (ou vai como link, se o painel tem "Equipe + WhatsApp" com telefone).
  */
-export async function destinoCartao(c: { nome: string; telefone: string }): Promise<{ destino: DestinoContato; nome: string; telefone: string; alertar: boolean; responsavelId: number | null }> {
+export async function destinoCartao(c: { nome: string; telefone: string }): Promise<ContatoResolvido> {
   const chaves = [chave(c.nome), chave(nomeSetor(c.nome))];
-  const cad = (await getBase()).contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
+  const base = await getBase();
+  const cad = base.contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
   const nome = cad?.nome || nomeSetor(c.nome);
   const telefone = (cad?.telefone || c.telefone).replace(/\D/g, '');
   const alertar = cad ? cad.alertar : true;
   const responsavelId = cad?.responsavelId ?? null;
   const destino = cad?.destino ?? 'link';
-  if (destino !== 'equipe' && telefone.length >= 10) return { destino, nome, telefone, alertar, responsavelId };
+  const temTelefone = telefone.length >= 10;
+  if (base.soSindico && !ehSindico(nome)) return { destino: destino !== 'equipe' && temTelefone ? 'link' : 'indisponivel', nome, telefone, alertar, responsavelId };
+  if (destino !== 'equipe' && temTelefone) return { destino, nome, telefone, alertar, responsavelId };
   return { destino: 'equipe', nome, telefone, alertar, responsavelId };
 }
 
@@ -211,7 +237,7 @@ async function alertarEquipe(lead: Lead, texto: string, titulo: string, exceto?:
 }
 
 /** Aviso no painel (e push) só para a pessoa que atende o setor pedido. */
-async function avisarResponsavel(lead: Lead, usuarioId: number, titulo: string, texto: string) {
+export async function avisarResponsavel(lead: Lead, usuarioId: number, titulo: string, texto: string) {
   await query('INSERT INTO avisos (usuario_id, lead_id, texto) VALUES ($1, $2, $3)', [usuarioId, lead.id, texto]);
   void notificar({ tipo: 'avisos', leadId: lead.id, usuarios: [usuarioId], titulo, corpo: texto, url: `/painel/conversas?lead=${lead.id}` });
 }
@@ -234,7 +260,23 @@ export async function enviarComVoltarMenu(lead: Lead, corpo: string) {
 
 const SE_NAO_QUISER_ESPERAR = 'Se não quiser esperar, toque em *Voltar ao menu* e o atendimento automático volta na hora.';
 /** Vai depois da despedida do assistente quando ele passa a conversa para a equipe. */
-export const AGUARDE_OU_MENU = `⏳ A equipe já foi avisada e responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`;
+export const aguardeOuMenu = (soSindico: boolean) => `⏳ ${soSindico ? 'O síndico já foi avisado' : 'A equipe já foi avisada'} e responde aqui mesmo, nesta conversa. ${SE_NAO_QUISER_ESPERAR}`;
+
+/** Setor desativado: o morador fica sabendo na hora e escolhe entre o síndico e o menu. A conversa não entra em fila. */
+export const BOTAO_SINDICO = 'Falar com o Síndico';
+async function avisarIndisponivel(lead: Lead, setor: string) {
+  await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
+  const corpo = `No momento, *${setor}* não está atendendo por aqui.\n\nSe precisar, fale com o síndico ou volte ao menu.`;
+  const opcoes = [BOTAO_SINDICO, BOTAO_VOLTAR_MENU];
+  await enviarAoMorador(lead, `${corpo}\n[opções: ${opcoes.join(' | ')}]`, () => wa.sendButtons(lead.wa_id, corpo, opcoes), { direcao: 'automacao', tipo: 'interactive' });
+  await logActivity(lead.id, 'contato', `Procurou pelo menu: ${setor} (desativado; só o Síndico atende)`);
+}
+
+/** Contato que não é só um link: passa para quem atende ou avisa que o setor está desativado. */
+export async function atenderContato(lead: Lead, d: ContatoResolvido) {
+  if (d.destino === 'indisponivel') return avisarIndisponivel(lead, d.nome);
+  return transferirPorMenu(lead, d.nome, d.alertar, d.responsavelId, d.destino === 'ambos' ? d.telefone : undefined);
+}
 
 /**
  * "Falar com Administração / Zelador / Jurídico / Financeiro / Portaria…" não manda mais cartão de contato:
@@ -277,13 +319,14 @@ export async function voltarAoMenu<T extends Lead>(lead: T): Promise<T> {
  */
 const BOTOES_SETOR: [RegExp, string][] = [
   [/^\s*falar\s+com\s+(o\s+)?zelador\s*$/i, 'Zelador'],
+  [/^\s*falar\s+com\s+(o\s+)?s[ií]ndico\s*$/i, 'Síndico'], // botão da própria Central (setor desativado)
   [/^\s*falar\s+com\s+(o\s+)?jur[ií]dico\s*$/i, 'Jurídico'],
 ];
 export const setorDoBotao = (texto: string) => BOTOES_SETOR.find(([r]) => r.test(texto))?.[1];
 
 export async function falarComSetor(lead: Lead, setor: string) {
   const d = await destinoCartao({ nome: setor, telefone: '' });
-  if (d.destino !== 'link') return transferirPorMenu(lead, d.nome, d.alertar, d.responsavelId, d.destino === 'ambos' ? d.telefone : undefined);
+  if (d.destino !== 'link') return atenderContato(lead, d);
   await query('DELETE FROM bot_sessoes WHERE lead_id = $1', [lead.id]);
   await enviarContato(lead, d);
   await registrarLinkContato(lead, d);

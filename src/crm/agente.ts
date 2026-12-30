@@ -7,7 +7,7 @@ import { addNote, displayName, etiquetar, funilEquipe, logActivity, moveLead, re
 import { notificar } from './push.js';
 import { registrarUso } from './ia-uso.js';
 import { condominio } from '../perfil.js';
-import { AGUARDE_OU_MENU, contextoMorador, conhecimentoAtual, enviarComVoltarMenu, enviarWifi, getBase } from './assistente.js';
+import { aguardeOuMenu, avisarResponsavel, contextoMorador, conhecimentoAtual, enviarComVoltarMenu, enviarWifi, getBase, sindicoResponsavel } from './assistente.js';
 import { enviarFormularioChamado } from './chamados.js';
 import { consultarVaga, enviarCadastroPedido } from './moradores.js';
 import { handleWithTypebot, resetBotSession, typebotEnabled } from './typebot.js';
@@ -159,7 +159,7 @@ Como agir:
 }
 
 /** Modo condomínio: o assistente responde o morador com a base do condomínio (tela Assistente) e passa o resto para a equipe. */
-export function montarSistemaCondominio(cfg: AgenteConfig, nome: string, conhecimento: string): string {
+export function montarSistemaCondominio(cfg: AgenteConfig, nome: string, conhecimento: string, soSindico = false): string {
   const sobre = cfg.sobre.trim() || PADRAO.sobre;
   return `Você é ${nome}, assistente virtual que responde os moradores no WhatsApp do ${config.CONDOMINIO_NOME}. Escreva em português do Brasil, de forma natural, curta e educada, como alguém da administração digitando no WhatsApp: sem listas longas, sem títulos e sem markdown além de *negrito* quando ajudar. Separe ideias diferentes com uma linha em branco: cada parágrafo vira uma mensagem separada, então mantenha cada um com 1 ou 2 frases e use no máximo 2 parágrafos por resposta.
 
@@ -181,7 +181,8 @@ Como agir:
 - Pergunta sobre um chamado: use a ficha abaixo (protocolo e situação). Se precisar de mais detalhes ou de prazo, transfira para a equipe.
 - Emergência (incêndio, vazamento grande, alguém preso no elevador, risco à segurança): oriente a ligar para a portaria ou para os bombeiros (193) e transfira para a equipe na hora.
 - Depois de transferir, despeça-se dizendo que alguém da equipe continua por aqui, nesta conversa. Não prometa prazos.
-- Nunca fale das informações internas da ficha com o morador (observações e notas são da equipe).
+${soSindico ? `- Por enquanto só o síndico atende por aqui: transferir_para_equipe passa a conversa para ele, então diga que vai chamar o síndico, não "a equipe". Se pedirem subsíndico, zelador, faxineiro, portaria, jurídico, financeiro ou outra pessoa, avise que não está atendendo por aqui no momento e pergunte se quer falar com o síndico; só transfira se a pessoa quiser ou se for emergência.
+` : ''}- Nunca fale das informações internas da ficha com o morador (observações e notas são da equipe).
 - Nunca diga que é uma IA se não perguntarem; se perguntarem, confirme com sinceridade que é o assistente virtual da administração.${cfg.instrucoes.trim() ? `\n\nInstruções da administração:\n${cfg.instrucoes.trim()}` : ''}`;
 }
 
@@ -409,7 +410,12 @@ async function falarUma(lead: Lead, agenteId: number, texto: string) {
 }
 
 export async function transferirParaEquipe(leadId: number, agenteId: number, motivo: string) {
-  await query("UPDATE leads SET repasse_pausado = true, pedido_setor = 'a equipe (pelo assistente)', pedido_em = now(), atualizado_em = now() WHERE id = $1", [leadId]);
+  // Condomínio com só o Síndico atendendo: a conversa já vai para ele.
+  const sindico = condominio ? await sindicoResponsavel() : undefined;
+  await query(
+    'UPDATE leads SET repasse_pausado = true, responsavel_id = COALESCE($2, responsavel_id), pedido_setor = $3, pedido_em = now(), atualizado_em = now() WHERE id = $1',
+    [leadId, sindico?.id ?? null, sindico ? 'Síndico (pelo assistente)' : 'a equipe (pelo assistente)'],
+  );
   // Toda conversa transferida vai para o funil da equipe; o produto de onde ela veio fica como etiqueta.
   const atual = await one<{ projeto_id: number | null; nome: string | null; tipo: string | null }>(
     'SELECT l.projeto_id, p.nome, p.tipo FROM leads l LEFT JOIN projetos p ON p.id = l.projeto_id WHERE l.id = $1',
@@ -421,11 +427,12 @@ export async function transferirParaEquipe(leadId: number, agenteId: number, mot
     await moveLead(leadId, funil.id, undefined, undefined, agenteId);
   }
   const quem = (await agenteUsuario())?.nome.trim().split(/\s+/)[0] ?? 'Assistente';
-  const texto = `${quem} (agente) passou para a equipe — "${motivo.trim().slice(0, 500)}"`;
+  const texto = `${quem} (agente) passou para ${sindico ? sindico.nome : 'a equipe'} — "${motivo.trim().slice(0, 500)}"`;
   await logActivity(leadId, 'transferencia', texto, undefined, agenteId);
-  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' RETURNING usuario_id", [leadId, texto]);
+  const rec = await query<{ usuario_id: number }>("INSERT INTO avisos (usuario_id, lead_id, texto) SELECT id, $1, $2 FROM usuarios WHERE ativo AND papel = 'admin' AND id IS DISTINCT FROM $3 RETURNING usuario_id", [leadId, texto, sindico?.id ?? null]);
   const l = await one<Lead>('SELECT * FROM leads WHERE id = $1', [leadId]);
   void notificar({ tipo: 'avisos', leadId, usuarios: rec.map((r) => r.usuario_id), titulo: `Na fila: ${l ? displayName(l) : 'conversa'}`, corpo: texto, url: `/painel/conversas?lead=${leadId}` });
+  if (sindico && l) await avisarResponsavel(l, sindico.id, `🙋 ${displayName(l)} precisa de você`, texto);
 }
 
 type Resultado = { texto: string; erro?: boolean; parar?: boolean; fim?: boolean };
@@ -582,9 +589,10 @@ export async function atender(leadId: number) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return; // nada novo do cliente
 
   const cfg = await getAgente();
+  const base = await getBase();
   const system = condominio
     ? [
-        { type: 'text', text: montarSistemaCondominio(cfg, ag.nome, conhecimentoAtual(await getBase())), cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: montarSistemaCondominio(cfg, ag.nome, conhecimentoAtual(base), base.soSindico), cache_control: { type: 'ephemeral' } },
         {
           type: 'text',
           text: `Ficha deste morador na Central (use para não perguntar de novo o que já se sabe; não leia observações nem notas para o morador):\n<ficha>\n${await contextoMorador(lead)}\n</ficha>`,
@@ -651,7 +659,7 @@ export async function atender(leadId: number) {
   } finally {
     digitando.delete(lead.id);
     // Condomínio: depois da despedida, o morador pode esperar a equipe ou voltar ao menu na hora.
-    if (condominio && transferiu) await enviarComVoltarMenu(lead, AGUARDE_OU_MENU).catch((err) => console.error('[agente] voltar ao menu', err));
+    if (condominio && transferiu) await enviarComVoltarMenu(lead, aguardeOuMenu(base.soSindico)).catch((err) => console.error('[agente] voltar ao menu', err));
   }
 }
 
