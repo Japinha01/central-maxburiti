@@ -162,15 +162,21 @@ export async function criarChamado(
 
 export async function enviarAoMorador(lead: Lead, texto: string, envio: () => Promise<wa.SendResult>, opts: { usuarioId?: number; tipo?: string; direcao?: 'saida' | 'automacao' }) {
   const direcao = opts.direcao ?? 'saida';
+  let r: wa.SendResult;
   try {
-    const r = await envio();
-    await recordOutgoing(lead.id, { usuarioId: opts.usuarioId, waMessageId: r.id, direcao, tipo: opts.tipo ?? 'text', texto, status: r.simulated ? 'simulado' : 'enviando' });
-    return { ok: true as const };
+    r = await envio();
   } catch (err) {
     const erro = (err as Error).message;
     await recordOutgoing(lead.id, { usuarioId: opts.usuarioId, direcao, tipo: opts.tipo ?? 'text', texto, status: 'failed', erro });
     return { ok: false as const, erro };
   }
+  // A mensagem já saiu: um erro ao gravar não pode virar "falhou" na conversa (o morador recebeu).
+  try {
+    await recordOutgoing(lead.id, { usuarioId: opts.usuarioId, waMessageId: r.id, direcao, tipo: opts.tipo ?? 'text', texto, status: r.simulated ? 'simulado' : 'enviando' });
+  } catch (err) {
+    console.error('Mensagem enviada, mas não gravada na conversa:', (err as Error).message);
+  }
+  return { ok: true as const };
 }
 
 /** Resposta automática ao morador logo depois do formulário. */
