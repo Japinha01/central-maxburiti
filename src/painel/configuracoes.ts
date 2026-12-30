@@ -195,7 +195,7 @@ ${pendentes}
           (u) => `<div class="row" style="padding:10px 0;border-top:1px solid var(--line)">${avatar(u.nome, u.id, 'sm')}
 <div class="grow"><b>${esc(u.nome)}</b>${u.id === me.id ? ' <span class="chip">você</span>' : ''}${u.papel === 'agente' ? ' <span class="chip ok">agente de IA</span>' : ''}${!u.ativo ? ' <span class="chip">desativado</span>' : ''}<br><small class="muted">${
             u.papel === 'agente'
-              ? 'Responde no WhatsApp com a base de conhecimento dos projetos e passa para a equipe quando precisa. Sem login.'
+              ? (condominio ? 'Responde no WhatsApp com as regras do condomínio. Sem login.' : 'Responde no WhatsApp com a base de conhecimento dos projetos e passa para a equipe quando precisa. Sem login.')
               : `@${esc(u.usuario)}${u.email ? ` · ${esc(u.email)}` : ''} · ${u.papel === 'admin' ? 'Administrador' : 'Atendente'} · ${u.conversas} conversa(s)`
           }</small></div>
 ${
@@ -225,7 +225,7 @@ ${
 <label>Senha atual</label><input name="atual" type="password" required autocomplete="current-password">
 <div class="row"><div class="grow"><label>Nova senha</label><input name="nova" type="password" required minlength="8" autocomplete="new-password"></div><div class="grow"><label>Repita a nova senha</label><input name="confirma" type="password" required minlength="8" autocomplete="new-password"></div></div>
 <div class="row" style="margin-top:12px"><button>Trocar senha</button><small class="muted">Os outros aparelhos conectados serão desconectados.</small></div></form></div>
-<div class="card"><h2>Aparelhos conectados</h2><div class="row"><span class="grow">${sessoes?.n ?? 1} sessão(ões) ativa(s).</span>
+<div class="card"><h2>Aparelhos conectados</h2><div class="row"><span class="grow" style="min-width:150px">${sessoes?.n ?? 1} sessão(ões) ativa(s).</span>
 <form method="post" action="/painel/conta/sessoes"><button class="sec sm">Sair dos outros aparelhos</button></form>
 <form method="post" action="/sair"><button class="danger sm">${icon('logout')}Sair</button></form></div></div>`;
     }

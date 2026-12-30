@@ -64,10 +64,10 @@ export async function condominioRoutes(app: FastifyInstance) {
 <div><small class="muted">Protocolo ${esc(c.protocolo)}${c.urgencia === 'alta' ? ' · <b class="urg">Urgente</b>' : ''}</small></div></a>`;
     const quadro = `<div class="cham">${STATUS_CHAMADO.map(([k, nome]) => {
       const lista = chamados.filter((c) => c.status === k);
-      return `<section class="ccol"><h3><span>${nome}</span><span class="chip">${lista.length}</span></h3>${lista.map(card).join('') || '<small class="muted">Nenhum.</small>'}</section>`;
+      return `<section class="ccol${lista.length ? '' : ' vazia'}"><h3><span>${nome}</span><span class="chip">${lista.length}</span></h3>${lista.map(card).join('') || '<small class="muted">Nenhum.</small>'}</section>`;
     }).join('')}</div>`;
     const body = `<div class="wrap stack">
-<div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:10px"><div class="grow"><h1>Chamados</h1><p class="muted" style="margin:4px 0 0">Pedidos de manutenção dos moradores, do aberto ao concluído. Toque num chamado para ver e mudar.</p></div>
+<div class="row cab"><div class="grow"><h1 class="dup">Chamados</h1><p class="muted" style="margin:4px 0 0">Pedidos de manutenção dos moradores, do aberto ao concluído. Toque num chamado para ver e mudar.</p></div>
 <a class="btn sm" href="/painel/chamados/novo">${icon('plus')} Novo chamado</a></div>
 ${flash(req.query)}
 ${chamados.length ? '' : `<div class="card">${icon('info')} Nenhum chamado ainda. Os chamados abertos pelo formulário do WhatsApp aparecem aqui.</div>`}
@@ -94,14 +94,14 @@ ${quadro}
     const ok = lead && podeVerLead(lead, req.usuario!) ? lead : undefined;
     const body = `<div class="wrap stack" style="max-width:640px">
 <a href="/painel/chamados" class="muted">${icon('back')} Chamados</a>
-<div><h1>Novo chamado</h1><p class="muted" style="margin:4px 0 0">Para quando o pedido chega por telefone, na portaria ou pela própria equipe.</p></div>
+<div><h1 class="dup">Novo chamado</h1><p class="muted" style="margin:4px 0 0">Para quando o pedido chega por telefone, na portaria ou pela própria equipe.</p></div>
 ${flash(req.query)}
 <form method="post" action="/painel/chamados" class="card">
 ${ok ? `<input type="hidden" name="lead" value="${ok.id}"><p style="margin-top:0">Morador: <b>${esc(ok.nome)}</b></p>` : ''}
 <label>Assunto</label><select name="categoria">${CATEGORIAS.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
 <div class="row" style="gap:10px;flex-wrap:wrap"><div class="grow"><label>Local</label><input name="local" placeholder="Ex.: Elevador social da Torre A" maxlength="120"></div>
 <div><label>Apartamento</label><input name="unidade" value="${esc(ok?.apto ?? '')}" placeholder="Ex.: A 302" style="width:120px" maxlength="40"></div></div>
-<label class="check"><input type="checkbox" name="area" value="unidade"> Problema dentro do apartamento (assistência da construtora)</label>
+<label class="marca"><input type="checkbox" name="area" value="unidade"><span>Problema dentro do apartamento (assistência da construtora)</span></label>
 <label>O que aconteceu</label><textarea name="descricao" maxlength="2000" required></textarea>
 <label>Urgência</label><select name="urgencia">${URGENCIAS.map(([k, n]) => `<option value="${k}" ${k === 'media' ? 'selected' : ''}>${n}</option>`).join('')}</select>
 <div class="row" style="margin-top:14px"><button>Abrir chamado</button></div>
@@ -283,7 +283,7 @@ ${construtora}
     const linhas = unidades
       .map(
         (u) => `<tr><td>${esc(u.torre)}</td><td>${esc(u.numero)}</td><td>${u.moradores.map(morador).join('<br>') || '<span class="muted">—</span>'}</td>
-<td>${esc(u.vaga ?? '')}</td><td>${esc(u.vaga_pavimento ?? '')}</td><td>${esc(u.vaga_tipo ?? '')}</td></tr>`,
+<td>${esc(u.vaga ?? '')}${u.vaga && (u.vaga_pavimento || u.vaga_tipo) ? `<small class="muted so-m">${[u.vaga_pavimento, u.vaga_tipo].filter(Boolean).map((t) => esc(t!)).join(' · ')}</small>` : ''}</td><td>${esc(u.vaga_pavimento ?? '')}</td><td>${esc(u.vaga_tipo ?? '')}</td></tr>`,
       )
       .join('');
     const quem = (l: { nome: string | null; nome_perfil: string | null; wa_id: string }) => l.nome || l.nome_perfil || formatPhone(l.wa_id);
@@ -337,7 +337,7 @@ para receber avisos e aparecem em <b>Contatos sem apartamento</b>. Ninguém rece
 </details>`
       : '';
     const body = `<div class="wrap stack">
-<div><h1>Moradores</h1><p class="muted" style="margin:4px 0 0">Apartamentos, vagas de garagem e quem fala pelo WhatsApp.</p></div>
+<div><h1 class="dup">Moradores</h1><p class="muted" style="margin:4px 0 0">Apartamentos, vagas de garagem e quem fala pelo WhatsApp.</p></div>
 ${flash(req.query)}
 ${confirmar}
 ${ligar}
@@ -346,7 +346,7 @@ ${ligar}
 ${
   unidades.length
     ? `<p class="muted" style="margin:0 0 8px"><small>${unidades.length} apartamento(s) · ${comMorador} com morador no WhatsApp</small></p>
-<div style="overflow-x:auto"><table class="tab"><thead><tr><th>Torre</th><th>Apto</th><th>Morador</th><th>Vaga</th><th>Pavimento</th><th>Tipo</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+<div style="overflow-x:auto"><table class="tab aptos"><thead><tr><th>Torre</th><th>Apto</th><th>Morador</th><th>Vaga</th><th>Pavimento</th><th>Tipo</th></tr></thead><tbody>${linhas}</tbody></table></div>`
     : q
       ? '<p class="muted">Nada encontrado.</p>'
       : '<p class="muted">Nenhum apartamento cadastrado ainda. A lista de apartamentos e vagas entra pela planilha de vagas.</p>'

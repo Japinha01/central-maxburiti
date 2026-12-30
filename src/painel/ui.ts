@@ -77,6 +77,7 @@ const P: Record<string, string> = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>',
+  mais: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
   up: '<path d="m18 15-6-6-6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
@@ -205,11 +206,13 @@ ${isAdmin ? `<a class="${on('transmissoes')}" href="/painel/transmissoes" title=
   ${tab('inicio', '/painel/inicio', 'home', 'Início')}
   ${tab('conversas', '/painel/conversas', 'chat', 'Conversas', `<span data-unread>${unread}</span>`)}
   ${tab('chamados', '/painel/chamados', 'wrench', 'Chamados')}
-  ${isAdmin ? tab('transmissoes', '/painel/transmissoes', 'megaphone', 'Avisos') : ''}
-  ${tab('moradores', '/painel/moradores', 'building', 'Moradores')}
-  ${tab('bot', '/painel/bot', 'bot', 'Assistente')}
-  ${isAdmin ? tab('equipe', '/painel/configuracoes?aba=usuarios', 'users', 'Equipe') : ''}
-  ${tab('config', '/painel/configuracoes', 'user', 'Conta')}`
+  ${isAdmin ? tab('transmissoes', '/painel/transmissoes', 'megaphone', 'Avisos') : tab('moradores', '/painel/moradores', 'building', 'Moradores')}
+  <details class="mais"><summary class="${['bot', 'equipe', 'config', ...(isAdmin ? ['moradores'] : [])].includes(s.active) ? 'on' : ''}">${icon('mais')}Mais</summary><div class="folha">
+    ${isAdmin ? tab('moradores', '/painel/moradores', 'building', 'Moradores') : ''}
+    ${tab('bot', '/painel/bot', 'bot', 'Assistente')}
+    ${isAdmin ? tab('equipe', '/painel/configuracoes?aba=usuarios', 'users', 'Equipe') : ''}
+    ${tab('config', '/painel/configuracoes', 'user', 'Minha conta')}
+  </div></details>`
       : `
   ${tab('inicio', '/painel/inicio', 'home', 'Início')}
   ${tab('conversas', '/painel/conversas', 'chat', 'Conversas', `<span data-unread>${unread}</span>`)}

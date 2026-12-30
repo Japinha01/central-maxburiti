@@ -909,6 +909,17 @@ describe('etapa 6: assistente', () => {
     await receberTb('5562933330020', botao('Falar com o Síndico'));
     expect(await leadDe('5562933330020')).toMatchObject({ repasse_pausado: true, responsavel_id: w!.id });
 
+    expect((await saidas('5562933330020')).at(-1)!.texto).toContain('Já chamei o síndico (Wellington)');
+    // sem telefone o painel avisa; com "Equipe + WhatsApp" e telefone, o botão também manda o contato dele
+    expect((await get('/painel/bot')).body).toContain('ainda não recebe o WhatsApp do síndico');
+    await saveBase({ ...base, contatos: base.contatos.map((c) => (c.nome === 'Síndico' ? { ...c, responsavelId: w!.id, destino: 'ambos' as const, telefone: '5562900000004' } : c)) });
+    expect((await get('/painel/bot')).body).not.toContain('ainda não recebe o WhatsApp do síndico');
+    await receberTb('5562933330022', botao('Falar com o Síndico'));
+    expect((await saidas('5562933330022')).find((m) => m.tipo === 'contacts')?.texto).toContain('https://wa.me/5562900000004');
+    // campo do telefone vazio: vale o último número enviado
+    await saveBase({ ...base, contatos: base.contatos.map((c) => (c.nome === 'Síndico' ? { ...c, responsavelId: w!.id, destino: 'ambos' as const } : c)) });
+    expect(await destinoCartao({ nome: 'Síndico', telefone: '' })).toMatchObject({ destino: 'ambos', telefone: '5562900000004' });
+
     // assistente: a transferência também vai para o síndico
     await app.inject({ method: 'POST', url: '/painel/bot/agente', headers, payload: 'acao=ligar' });
     claudeCalls.length = 0;
