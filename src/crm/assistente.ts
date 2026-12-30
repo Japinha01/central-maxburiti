@@ -204,15 +204,27 @@ export async function destinoCartao(c: { nome: string; telefone: string }): Prom
   const base = await getBase();
   const cad = base.contatos.find((x) => chaves.includes(chave(x.nome)) || chaves.includes(chave(nomeSetor(x.nome))));
   const nome = cad?.nome || nomeSetor(c.nome);
-  const telefone = (cad?.telefone || c.telefone).replace(/\D/g, '');
+  const destino = cad?.destino ?? 'link';
+  // Botão respondido pela Central não traz o telefone do Typebot: usa o último que já foi enviado para este contato.
+  const telefone = (cad?.telefone || c.telefone || (cad && destino !== 'equipe' ? await ultimoTelefone(nome) : '')).replace(/\D/g, '');
   const alertar = cad ? cad.alertar : true;
   const responsavelId = cad?.responsavelId ?? null;
-  const destino = cad?.destino ?? 'link';
-  const temTelefone = telefone.length >= 10;
-  if (base.soSindico && !ehSindico(nome)) return { destino: destino !== 'equipe' && temTelefone ? 'link' : 'indisponivel', nome, telefone, alertar, responsavelId };
-  if (destino !== 'equipe' && temTelefone) return { destino, nome, telefone, alertar, responsavelId };
-  return { destino: 'equipe', nome, telefone, alertar, responsavelId };
+  return { destino: regraDestino(nome, destino, telefone.length >= 10, base.soSindico), nome, telefone, alertar, responsavelId };
 }
+
+/** Telefone do último cartão de contato mandado com este nome (ver enviarContato). */
+async function ultimoTelefone(nome: string): Promise<string> {
+  const r = await one<{ texto: string }>("SELECT texto FROM mensagens WHERE tipo = 'contacts' AND direcao = 'automacao' AND starts_with(texto, $1) ORDER BY id DESC LIMIT 1", [`[contato] 📞 *${nome}*\n`]);
+  return r?.texto.match(/wa\.me\/(\d+)/)?.[1] ?? '';
+}
+
+function regraDestino(nome: string, destino: DestinoContato, temTelefone: boolean, soSindico: boolean): ContatoResolvido['destino'] {
+  if (soSindico && !ehSindico(nome)) return destino !== 'equipe' && temTelefone ? 'link' : 'indisponivel';
+  return destino !== 'equipe' && temTelefone ? destino : 'equipe';
+}
+
+/** Situação do contato para mostrar no painel. Link sem telefone aqui conta como link: o telefone vem do Typebot. */
+export const resolverContato = (c: ContatoMenu, soSindico: boolean) => regraDestino(c.nome, c.destino, c.destino === 'link' || c.telefone.length >= 10, soSindico);
 
 /** Texto do contato como link (registro no painel e plano B se o cartão de contato falhar). */
 export const textoLinkContato = (c: { nome: string; telefone: string }) => `📞 *${c.nome}*\nToque para conversar no WhatsApp: https://wa.me/${c.telefone}`;
@@ -288,9 +300,11 @@ export async function transferirPorMenu(lead: Lead, setor: string, alertar = tru
   const resp = responsavelId ? await one<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND papel <> 'agente'", [responsavelId]) : undefined;
   const primeiro = resp?.nome.trim().split(/\s+/)[0];
   const quem = primeiro ? `${setor} · ${primeiro}` : setor;
+  const soSindico = ehSindico(setor) && (await getBase()).soSindico;
+  const chamei = soSindico ? `Certo! Já chamei o síndico${primeiro ? ` (${primeiro})` : ''}.` : `Certo! Já chamei a equipe (${quem}).`;
   if (telefoneWhatsApp) await enviarContato(lead, { nome: setor, telefone: telefoneWhatsApp });
   const ouWhatsApp = telefoneWhatsApp ? `\n\n📞 Se preferir, toque no contato acima para chamar ${setor === 'Síndico' ? 'o síndico' : setor} direto no WhatsApp.` : '';
-  await enviarComVoltarMenu(lead, `Certo! Já chamei a equipe (${quem}).\n\n⏳ É só aguardar: alguém responde aqui mesmo, nesta conversa.${ouWhatsApp} ${SE_NAO_QUISER_ESPERAR}`);
+  await enviarComVoltarMenu(lead, `${chamei}\n\n⏳ É só aguardar: ${soSindico ? 'ele' : 'alguém'} responde aqui mesmo, nesta conversa.${ouWhatsApp} ${SE_NAO_QUISER_ESPERAR}`);
   await query(
     'UPDATE leads SET repasse_pausado = true, responsavel_id = COALESCE($2, responsavel_id), pedido_setor = $3, pedido_em = now(), atualizado_em = now() WHERE id = $1',
     [lead.id, resp?.id ?? null, quem],

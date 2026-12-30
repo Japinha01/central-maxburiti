@@ -65,7 +65,7 @@ export async function transmissoesRoutes(app: FastifyInstance) {
     const status = (t: Transmissao) =>
       t.status === 'enviando' ? '<span class="chip bot">Enviando</span>' : t.status === 'cancelada' ? '<span class="chip bloq">Cancelada</span>' : '<span class="chip ok">Concluída</span>';
     const body = `<div class="wrap stack">
-<div class="row"><div class="grow"><h1>${termo.Transmissoes}</h1><p class="muted" style="margin:4px 0 0">${condominio ? 'Mande um aviso (mensagem aprovada pela Meta) para os moradores de uma vez.' : 'Envie um template aprovado para vários contatos de uma vez.'} Cada pessoa recebe no privado, como uma conversa normal, e a resposta cai na caixa de entrada.</p></div>
+<div class="row cab"><div class="grow"><h1 class="dup">${termo.Transmissoes}</h1><p class="muted" style="margin:4px 0 0">${condominio ? 'Mande um aviso (mensagem aprovada pela Meta) para os moradores de uma vez.' : 'Envie um template aprovado para vários contatos de uma vez.'} Cada pessoa recebe no privado, como uma conversa normal, e a resposta cai na caixa de entrada.</p></div>
 ${flash(req.query)}
 ${condominio ? '<a class="btn sec sm" href="/painel/templates">Mensagens aprovadas</a>' : ''}</div>
 <div class="card"><h2>${icon(condominio ? 'megaphone' : 'rocket')} ${condominio ? 'Novo aviso' : 'Nova transmissão'}</h2>
@@ -181,7 +181,7 @@ ${t.corpo ? `<div class="card"><div class="tplprev" style="align-self:flex-start
     if (!requireAdmin(req, reply)) return;
     const tpls = await listTemplatesTodos();
     const body = `<div class="wrap stack">
-<div><h1>${condominio ? "Mensagens aprovadas" : "Templates"}</h1><p class="muted" style="margin:4px 0 0">Mensagens prontas aprovadas pela Meta. São as únicas que dá para mandar para quem não escreveu nas últimas 24h e as únicas que vão em ${termo.transmissoes === "avisos" ? "aviso" : "transmissão"}.</p></div>
+<div><h1 class="dup">${condominio ? "Mensagens aprovadas" : "Templates"}</h1><p class="muted" style="margin:4px 0 0">Mensagens prontas aprovadas pela Meta. São as únicas que dá para mandar para quem não escreveu nas últimas 24h e as únicas que vão em ${termo.transmissoes === "avisos" ? "aviso" : "transmissão"}.</p></div>
 ${flash(req.query)}
 <div class="card"><h2>${icon('plus')} Novo template</h2>
 <form method="post" action="/painel/templates" class="stack" style="gap:10px">

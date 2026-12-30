@@ -248,7 +248,25 @@ function condoCss() {
 .tl{list-style:none;margin:0;padding:0}.tl li{padding:8px 0 8px 14px;border-left:2px solid var(--line);margin-left:4px;position:relative}.tl li::before{content:'';position:absolute;left:-6px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
 .chip.st-aberto{background:#fff1e8;color:#b8410f;border-color:#f6c9ad}.chip.st-andamento{background:var(--accent-soft);color:var(--accent);border-color:transparent}.chip.st-concluido{background:var(--accent);color:#fff;border-color:transparent}
 table.tab{width:100%;border-collapse:collapse}table.tab th,table.tab td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}table.tab th{font-size:12px;color:var(--muted);font-weight:600}
-@media (max-width:760px){.tabbar{overflow-x:auto;scrollbar-width:none}.tabbar::-webkit-scrollbar{display:none}.tabbar a{flex:1 0 72px}}
+.contatos{border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}.contato+.contato{border-top:1px solid var(--line)}
+.contato summary{display:flex;align-items:center;gap:10px;padding:12px;min-height:56px;cursor:pointer;list-style:none}.contato summary::-webkit-details-marker{display:none}
+.contato summary small{display:block;line-height:1.35;margin-top:2px}.contato summary .chip{flex:none}.contato summary svg{flex:none;width:16px;height:16px;color:var(--muted);transition:transform .15s}.contato[open] summary svg{transform:rotate(180deg)}
+.contato[open]{background:var(--surface-2)}.contato .campos{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:0 12px 14px}.contato .marca{grid-column:1/-1}
+.marca{display:flex;gap:10px;align-items:flex-start;color:var(--ink);cursor:pointer;margin:10px 0 0}.marca input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}.marca small{display:block;font-weight:400;margin-top:2px}
+.ajuda>textarea{margin-top:6px}.so-m,.tabbar .mais{display:none}.cab{align-items:flex-end;flex-wrap:wrap;gap:10px}
+.marca.destaque{background:var(--accent-soft);border-radius:12px;padding:12px}.ajuda{margin-top:12px}.ajuda summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);padding:6px 0}.ajuda p{margin:6px 0}
+@media (max-width:760px){.tabbar a,.tabbar .mais{flex:1 1 0;min-width:0}.tabbar [data-unread]{display:contents}
+  .tabbar .mais{display:block}.mais>summary{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;list-style:none}.mais>summary::-webkit-details-marker{display:none}.mais>summary.on,.mais[open]>summary{color:var(--accent)}
+  .mais[open]>summary::before{content:'';position:fixed;inset:0 0 calc(var(--tabbar) + env(safe-area-inset-bottom));background:#0006}
+  .mais .folha{position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom));background:var(--surface);border-radius:18px 18px 0 0;border-bottom:1px solid var(--line);padding:10px}
+  .tabbar .folha a{flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 12px;font-size:15px;color:var(--ink);border-radius:12px}.tabbar .folha a.on{color:var(--accent);background:var(--accent-soft)}.mais svg{width:20px;height:20px}
+  h1.dup{display:none}.cab>.grow{flex:1 1 100%}.cab>.btn{width:100%;justify-content:center;padding:11px}
+  .stats:not(#ia-uso .stats){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stats:not(#ia-uso .stats) .stat{padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}.stats:not(#ia-uso .stats) .stat .v{font-size:20px;margin:0}
+  .filters .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}.pills::-webkit-scrollbar{display:none}.pills a{flex:none;padding:7px 12px}
+  .cham{grid-template-columns:1fr;overflow:visible}.cham .ccol{min-height:0}.cham .ccol.vazia{padding:10px;opacity:.7}.cham .vazia h3{margin:0}.cham .vazia>small{display:none}
+  .aptos th:nth-child(n+5),.aptos td:nth-child(n+5){display:none}.so-m{display:block;white-space:nowrap}.aptos td:nth-child(3){width:50%}.kv>*{min-width:0}.cdet .kv{grid-template-columns:104px 1fr;gap:10px 12px;align-items:start}
+  .compose textarea::placeholder{white-space:nowrap}
+  .contato .campos{grid-template-columns:1fr}.aghead{align-items:flex-start}.aghead>span{margin-top:9px}.aghead>button{width:100%;justify-content:center}}
 `;
 }
 

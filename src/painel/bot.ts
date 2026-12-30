@@ -5,7 +5,8 @@ import { query } from '../db.js';
 import { botAtivo, fluxoSchema, getFluxo, publicarNoTypebot, saveFluxo, typebotEditavel, type Fluxo } from '../crm/fluxo.js';
 import { setSetting } from '../crm/settings.js';
 import { ESFORCOS, MODELOS, agenteConfigurado, agenteUsuario, getAgente, saveAgente } from '../crm/agente.js';
-import { CONHECIMENTO_PADRAO, conhecimentoAtual, getBase, saveBase, sindicoResponsavel, type ContatoMenu } from '../crm/assistente.js';
+import { CONHECIMENTO_PADRAO, conhecimentoAtual, destinoCartao, getBase, saveBase, resolverContato, sindicoResponsavel, type ContatoMenu } from '../crm/assistente.js';
+import { formatPhone } from '../crm/leads.js';
 import { back, render, requireAdmin } from './common.js';
 import { dataHora, esc, flash, icon } from './ui.js';
 
@@ -45,7 +46,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
     const err = salvo.erro ? `<div class="flash erro">${icon('info')}Última publicação falhou: ${esc(salvo.erro)}</div>` : '';
 
     const agente = `<form method="post" action="/painel/bot/agente" class="card">
-  <div class="row"><span class="${agOn ? 'ok-dot' : 'off-dot'}"></span><div class="grow"><h2 style="margin:0">${icon('bot')} Agente de IA</h2>
+  <div class="row aghead"><span class="${agOn ? 'ok-dot' : 'off-dot'}"></span><div class="grow"><h2 style="margin:0">${icon('bot')} Agente de IA</h2>
   <small class="muted">${
     !agenteConfigurado()
       ? 'Falta a chave ANTHROPIC_API_KEY no servidor.'
@@ -57,6 +58,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
   }</small></div>
   ${admin && agenteConfigurado() ? `<button name="acao" value="${agOn ? 'desligar' : 'ligar'}" class="${agOn ? 'sec' : ''}">${agOn ? `${icon('pause')}Desligar` : `${icon('play')}Ligar`}</button>` : ''}</div>
   ${semSaber.length && !condominio ? `<div class="flash erro" style="margin-top:10px">${icon('info')}<span>Sem informações para o agente: ${semSaber.map((p) => esc(p.nome)).join(', ')}. Preencha em <a href="/painel/configuracoes?aba=projetos">Configurações › Projetos</a>; sem isso ele passa esses assuntos para a equipe.</span></div>` : ''}
+  ${condominio ? '<details class="ajuda"><summary>Nome, jeito de falar e custo</summary>' : ''}
   <label>Nome do agente <span class="muted">(${condominio ? 'o morador' : 'o cliente'} vê só o primeiro nome: *${esc(agPrimeiro)}*: mensagem)</span></label><input name="nome" value="${esc(agNome)}" maxlength="40" required ${dis}>
   <label>${condominio ? 'Quem é e o jeito de falar' : 'Sobre a empresa e o jeito de falar'}</label><textarea name="sobre" rows="3" maxlength="4000" ${dis}>${esc(ag.sobre)}</textarea>
   <label>Regras extras <span class="muted">(opcional)</span></label><textarea name="instrucoes" rows="3" maxlength="4000" placeholder="${condominio ? 'Ex.: chame o morador pelo nome; em caso de barulho depois das 22h, passe para a portaria…' : 'Ex.: não fale de preço do Guilda, sempre ofereça uma call de 15 minutos…'}" ${dis}>${esc(ag.instrucoes)}</textarea>
@@ -69,6 +71,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
   </div>
   <small class="muted">Preço por milhão de tokens (entrada / saída).${condominio ? '' : ' Organizar a ficha é uma tarefa simples: o Haiku dá conta e custa bem menos.'} O gasto aparece no card Créditos da IA, no Início.</small>
   ${admin ? `<div class="row" style="margin-top:10px"><button class="sec" name="acao" value="salvar">Salvar</button></div>` : ''}
+  ${condominio ? '</details>' : ''}
   <p class="muted"><small>Ele assina como *${esc(agPrimeiro)}*, só responde com o que ${condominio ? 'está em "O que o assistente sabe"' : 'está nos projetos, manda as imagens cadastradas'} e para de responder quando alguém da equipe escreve na conversa.</small></p>
 </form>`;
 
@@ -78,7 +81,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
       ? `<form method="post" action="/painel/bot/base" class="card">
   <h2>${icon('info')} O que o assistente sabe</h2>
   <p class="muted" style="margin-top:-6px"><small>Regras e informações oficiais do condomínio. O assistente só responde com o que está aqui; o resto ele passa para a equipe. Escreva frases simples, um assunto por linha.${base.conhecimento === null ? ' Este é o texto inicial, montado com o comunicado de reformas e o menu do bot.' : ''}</small></p>
-  <textarea name="conhecimento" rows="16" maxlength="20000" ${dis}>${esc(conhecimentoAtual(base))}</textarea>
+  <details class="ajuda"><summary>Ver e editar o texto</summary><textarea name="conhecimento" rows="16" maxlength="20000" ${dis}>${esc(conhecimentoAtual(base))}</textarea></details>
   <h3 style="margin-top:14px">Wi-Fi do condomínio</h3>
   <p class="muted" style="margin-top:-6px"><small>A senha vai só para morador com apartamento confirmado (em Moradores ou na ficha da conversa), pelo botão do menu ou pedindo ao assistente. Ela não aparece nas conversas e o assistente não a conhece.</small></p>
   <div class="row" style="flex-wrap:wrap">
@@ -93,25 +96,39 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
     const equipe = condominio ? await query<{ id: number; nome: string }>("SELECT id, nome FROM usuarios WHERE ativo AND papel <> 'agente' ORDER BY nome") : [];
     const quemAtende = (c: ContatoMenu | null, i: number) =>
       `<select name="resp_${i}" aria-label="Quem atende" ${dis}><option value="">Fila (quem pegar)</option>${equipe.map((u) => `<option value="${u.id}" ${c?.responsavelId === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>`;
-    const linhaContato = (c: ContatoMenu | null, i: number) => `<tr>
-  <td><input name="nome_${i}" value="${esc(c?.nome ?? '')}" maxlength="60" placeholder="Novo contato" aria-label="Nome" ${dis}></td>
-  <td><input name="telefone_${i}" value="${esc(c?.telefone ?? '')}" maxlength="20" inputmode="tel" placeholder="${c?.destino === 'equipe' ? '—' : 'Do Typebot'}" aria-label="Telefone" ${dis}></td>
-  <td><select name="destino_${i}" aria-label="Para onde vai" ${dis}><option value="equipe" ${!c || c.destino === 'equipe' ? 'selected' : ''}>Equipe (nesta conversa)</option><option value="ambos" ${c?.destino === 'ambos' ? 'selected' : ''}>Equipe + WhatsApp</option><option value="link" ${c?.destino === 'link' ? 'selected' : ''}>Link do WhatsApp</option></select></td>
-  <td>${quemAtende(c, i)}</td>
-  <td style="text-align:center"><input type="checkbox" name="alertar_${i}" value="1" ${c ? (c.alertar ? 'checked' : '') : 'checked'} aria-label="Alertar a equipe" ${dis}></td>
-</tr>`;
+    // Cada contato é uma linha que abre para editar: cabe no celular e mostra de cara quem atende.
+    const resumoContato = (c: ContatoMenu) => {
+      const r = resolverContato(c, base!.soSindico);
+      const quem = equipe.find((u) => u.id === c.responsavelId)?.nome;
+      if (r === 'indisponivel') return { chip: '<span class="chip">Desativado</span>', linha: 'Não recebe conversas' };
+      if (r === 'link') return { chip: '<span class="chip">WhatsApp</span>', linha: `Morador recebe o contato${c.telefone ? ` (${formatPhone(c.telefone)})` : ''}` };
+      return { chip: '<span class="chip ok">Atendendo</span>', linha: `${quem ?? 'Fila: quem pegar'}${r === 'ambos' ? ' · também pelo WhatsApp' : c.destino === 'ambos' ? ' · falta o telefone do WhatsApp' : ''}` };
+    };
+    const linhaContato = (c: ContatoMenu | null, i: number) => {
+      const r = c ? resumoContato(c) : null;
+      return `<details class="contato"><summary><span class="grow"><b>${c ? esc(c.nome) : '+ Novo contato'}</b>${r ? `<small class="muted">${esc(r.linha)}</small>` : ''}</span>${r?.chip ?? ''}${icon('down')}</summary>
+  <div class="campos">
+  <div><label>Nome</label><input name="nome_${i}" value="${esc(c?.nome ?? '')}" maxlength="60" placeholder="${c ? 'Vazio = tirar da lista' : 'Ex.: Faxineiro'}" aria-label="Nome" ${dis}></div>
+  <div><label>Para onde vai</label><select name="destino_${i}" aria-label="Para onde vai" ${dis}><option value="equipe" ${!c || c.destino === 'equipe' ? 'selected' : ''}>Equipe (nesta conversa)</option><option value="ambos" ${c?.destino === 'ambos' ? 'selected' : ''}>Equipe + WhatsApp</option><option value="link" ${c?.destino === 'link' ? 'selected' : ''}>Link do WhatsApp</option></select></div>
+  <div><label>Quem atende</label>${quemAtende(c, i)}</div>
+  <div><label>Telefone (WhatsApp)</label><input name="telefone_${i}" value="${esc(c?.telefone ?? '')}" maxlength="20" inputmode="tel" placeholder="${c?.destino === 'link' ? 'Vazio = usa o do Typebot' : 'Ex.: 62 99999-0000'}" aria-label="Telefone" ${dis}></div>
+  <label class="marca"><input type="checkbox" name="alertar_${i}" value="1" ${c ? (c.alertar ? 'checked' : '') : 'checked'} ${dis}><span>Avisar os administradores quando pedirem</span></label>
+  </div></details>`;
+    };
+    const semZapSindico = !!base?.soSindico && (await destinoCartao({ nome: 'Síndico', telefone: '' })).destino === 'equipe';
     const semSindico = !!base?.soSindico && !(await sindicoResponsavel());
     const contatosCard = base
       ? `<form method="post" action="/painel/bot/contatos" class="card">
   <h2>${icon('swap')} Contatos do menu ("Falar com…")</h2>
-  <p class="muted" style="margin-top:-6px"><small>Quando o morador toca em "Falar com…" no menu, a Central procura o contato aqui pelo nome. <b>Equipe</b>: a conversa passa para a equipe, neste mesmo número. <b>Equipe + WhatsApp</b>: passa para a equipe e o morador também recebe o contato para chamar direto no WhatsApp (precisa de telefone). <b>Link</b>: o morador recebe o link do WhatsApp do contato (sem telefone aqui, usa o do Typebot). <b>Quem atende</b>: com um nome escolhido, a conversa já vai para essa pessoa, que recebe aviso no celular. Em todo caso a conversa fica <b>em laranja</b> nas Conversas até alguém responder. <b>Alertar</b>: os administradores também recebem aviso no painel e no celular. Para tirar um contato, apague o nome.</small></p>
+  <p class="muted" style="margin-top:-6px"><small>Para onde vai o morador que toca em "Falar com…". Toque num contato para alterar.</small></p>
   <input type="hidden" name="modo" value="1">
-  <label class="check"><input type="checkbox" name="so_sindico" value="1" ${base.soSindico ? 'checked' : ''} ${dis}> <b>Só o Síndico atende</b> <small class="muted">Os outros contatos marcados como Equipe ficam desativados: o morador é avisado e pode falar com o síndico ou voltar ao menu. Links do WhatsApp continuam. Desmarque para reativar as equipes.</small></label>
+  <label class="marca destaque"><input type="checkbox" name="so_sindico" value="1" ${base.soSindico ? 'checked' : ''} ${dis}><span><b>Só o Síndico atende</b><small class="muted">As outras equipes ficam desativadas. Desmarque para reativar.</small></span></label>
   ${semSindico ? `<div class="flash erro" style="margin:10px 0">${icon('info')}<span>Na linha Síndico, escolha o nome dele em "Quem atende" para a conversa ir direto para ele, com aviso no celular.</span></div>` : ''}
-  <div style="overflow-x:auto"><table class="tab"><thead><tr><th>Nome</th><th>Telefone</th><th>Para onde vai</th><th>Quem atende</th><th>Alertar</th></tr></thead>
-  <tbody>${[...base.contatos, ...(admin ? [null, null, null] : [])].map((c, i) => linhaContato(c, i)).join('')}</tbody></table></div>
-  <input type="hidden" name="n" value="${base.contatos.length + (admin ? 3 : 0)}">
-  ${admin ? `<div class="row" style="margin-top:10px"><button class="sec">Salvar contatos</button></div>` : '<p class="muted">Só administradores podem alterar.</p>'}
+  ${semZapSindico ? `<div class="flash erro" style="margin:10px 0">${icon('info')}<span>O morador ainda não recebe o WhatsApp do síndico. Abra a linha Síndico, escolha "Equipe + WhatsApp", preencha o telefone e salve.</span></div>` : ''}
+  <div class="contatos">${[...base.contatos, ...(admin ? [null] : [])].map((c, i) => linhaContato(c, i)).join('')}</div>
+  <details class="ajuda"><summary>Como funciona cada opção</summary><small class="muted"><p><b>Equipe</b>: a conversa passa para a equipe, neste mesmo número, e fica em laranja nas Conversas até alguém responder.</p><p><b>Equipe + WhatsApp</b>: além disso, o morador recebe o contato para chamar direto (precisa de telefone).</p><p><b>Link do WhatsApp</b>: o morador só recebe o contato.</p><p><b>Quem atende</b>: com um nome escolhido, a conversa vai direto para essa pessoa, com aviso no celular.</p><p>Para tirar um contato, apague o nome e salve.</p></small></details>
+  <input type="hidden" name="n" value="${base.contatos.length + (admin ? 1 : 0)}">
+  ${admin ? `<div class="row" style="margin-top:10px"><button>Salvar contatos</button></div>` : '<p class="muted">Só administradores podem alterar.</p>'}
 </form>`
       : '';
 
@@ -121,7 +138,7 @@ export async function botRoutes(app: FastifyInstance, opts: { typebotFetch?: typ
 <p class="muted" style="margin-top:-6px">Os botões do menu (regras, telefones, reservas, chamados…) são o fluxo do condomínio no Typebot. Quem toca num botão é respondido por ele; quem escreve livre fala com o assistente, se estiver ligado, ou com a equipe.</p>
 ${config.TYPEBOT_PUBLIC_ID ? `<small class="muted">Fluxo em uso: ${esc(config.TYPEBOT_PUBLIC_ID)}.</small>` : ''}</div>`;
     if (condominio) {
-      const body = `<div class="wrap stack">${flash(req.query)}${agente}${baseCard}${contatosCard}${status}${menuTypebot}</div>`;
+      const body = `<div class="wrap stack">${flash(req.query)}${status}${agente}${contatosCard}${baseCard}${menuTypebot}</div>`;
       return render(req, reply, { title: 'Assistente', active: 'bot', body });
     }
     const body = `<div class="wrap stack">${flash(req.query)}${agente}${status}${err}
